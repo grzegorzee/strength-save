@@ -16,7 +16,11 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    # 2026-11-30: ubuntu-latest przeszedl na 26.04, a Playwright 1.59.1 nie ma
+    # tam przegladarek ("does not support chromium on ubuntu26.04-x64"), przez co
+    # main byl czerwony od 24.10. Przypiete do 24.04 do czasu aktualizacji
+    # Playwrighta (osobny tor: nowe silniki = ponowny przeglad e2e).
+    runs-on: ubuntu-24.04
     # 20 min nie starczalo: pelny zestaw (coverage + functions + emulator +
     # rules + build + 3x e2e) trwa ~25-35 min na runnerze GitHuba.
     timeout-minutes: 45
