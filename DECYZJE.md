@@ -96,6 +96,21 @@ kupić". Teraz: „Okres próbny bez zakupu, sklep odrzucił płatność".
 Kod nie blokuje zakupu. Dwa powiadomienia z 19.10 to jedno zdarzenie sklepu:
 odrzucona płatność przy końcu triala. Luki w ścieżce zakupu w PLAN.md.
 
+**Wydanie 2026-11-30 (zasada 19, backend-first):**
+- push na main: pre-push e2e na emulatorach 35/35 (w tym konflikty zapisu
+  na prawdziwych functions w emulatorze);
+- functions: pełny deploy, 77 funkcji zaktualizowanych (`activityRollup` za drugim
+  podejściem: pierwsze zostawiło ją bez powiązanej usługi, ponowny deploy samej
+  funkcji przeszedł);
+- web: `npm run deploy`, app.strengthsave.app serwuje nową paczkę (sprawdzone);
+- OTA `1.0.3-ota.4`: opublikowane na kanał **internal** (iOS i Android, odczyt
+  kontrolny OK, sequence 4). Kanał **production** czeka na test na urządzeniu
+  właściciela (2 restarty, w Profilu „· aktualizacja 4"), zgodnie z LIVE-UPDATES §4.
+  Promocja: `npm run live-update:publish -- --channel production --promote 1.0.3-ota.4 --publish`.
+- Do czasu promocji natywni użytkownicy liczą tonaż starą regułą, a backend
+  (maile, digest, agregat po rebuildzie) nową.
+- Po wydaniu: `client_errors` po 1 h i 24 h.
+
 **Bramki (na końcowym kodzie):** typecheck, lint (0 błędów), 4882 testy apki,
 964 testy functions, e2e mock w Chromium 434/434, build + budżet paczki + smoke
 dist zielone, symulator iOS + emulator Androida jak wyżej.
