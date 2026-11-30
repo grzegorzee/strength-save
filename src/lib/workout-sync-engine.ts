@@ -5,7 +5,7 @@ import {
   matchesFinalWorkoutContent,
   validateWorkoutCloudWrite,
 } from '@/lib/workout-final-sync';
-import { isRevisionConflictError, workoutSyncErrorText } from '@/lib/workout-sync-conflict';
+import { isRevisionConflictError, isWriteIdReusedError, workoutSyncErrorText } from '@/lib/workout-sync-conflict';
 import { draftWriteId } from '@/lib/workout-write-attempt';
 import { computeEffectiveDurationSec } from '@/lib/workout-duration';
 import { withTimeout } from '@/lib/promise-timeout';
@@ -94,6 +94,15 @@ export interface WorkoutSyncDeps {
     expectedDraftVersion: number,
     cloudState: { updatedAt?: number; revision?: number },
   ) => Promise<void>;
+  // 2026-11-30: automatyczne rozwiązanie konfliktu rewizji. Scala draft z wersją
+  // z chmury per seria (nowsza seria wygrywa, nic nie ginie), ustawia świeżą
+  // rewizję jako bazę i unieważnia writeId — atomowo w magazynie draftów.
+  // Brak zależności = stare zachowanie (konflikt wraca do wywołującego).
+  rebaseDraft?: (userId: string, sessionId: string, cloud: WorkoutSession) => Promise<void>;
+  // Final (trening zakończony, brak żywej edycji) rozwiązuje konflikt ZAWSZE.
+  // Checkpoint tylko na życzenie wywołującego: przy otwartym ekranie treningu
+  // scalanie robi WorkoutDay, bo musi też odświeżyć swój stan Reacta.
+  resolveCheckpointConflicts?: boolean;
   // Czyści draft TYLKO gdy jego wersja <= expectedVersion (guard R2-03);
   // zwraca false, gdy draft ma nowszą treść i musi zostać (dirty).
   clearDraftIfVersion: (userId: string, sessionId: string, expectedVersion: number) => Promise<boolean>;
@@ -112,6 +121,10 @@ export interface WorkoutSyncDeps {
 
 export const SYNC_CHECKPOINT_TIMEOUT_MS = 20_000;
 export const SYNC_FINAL_TIMEOUT_MS = 30_000;
+// Ile razy jeden bieg silnika scala draft z chmurą i ponawia zapis. Dwa wystarczą
+// na zgubiony ACK i na jedno pisanie z drugiego urządzenia w trakcie; aktywna
+// przepychanka kończy bieg, a kolejny wyzwalacz AutoSync zaczyna od nowa.
+export const MAX_ENGINE_CONFLICT_REBASES = 2;
 
 export interface SyncOutcome {
   success: boolean;
@@ -119,7 +132,8 @@ export interface SyncOutcome {
   missingDraft?: boolean;     // skipped, bo draft NIE ISTNIEJE pod tym id (bug 3, X30:
                               // np. AutoSync wypromował sesję za plecami ekranu) —
                               // UI może rozwiązać tombstone promocji i ponowić
-  conflict?: boolean;         // realny konflikt rewizji: UI decyduje o dialogu
+  conflict?: boolean;         // konflikt rewizji, którego silnik nie rozwiązał sam
+  rebased?: boolean;          // silnik scalił draft z chmurą (treść/baza draftu się zmieniły)
   alreadyFinalized?: boolean; // finalna treść już była w chmurze (idempotencja)
   error?: string;             // surowy kod; UI mapuje przez workoutSyncErrorMessageKey
   revision?: number;
@@ -298,68 +312,108 @@ const runSync = async (
       };
     }
 
-    const { writeId, reused: writeIdReused } = draftWriteId(draft);
-    if (!writeIdReused) {
-      try {
-        await deps.setPendingWrite(userId, targetSessionId, { writeId, version: draft.version });
-      } catch {
-        // best-effort: brak persystencji pendingWriteId nie blokuje zapisu
+    const canResolveConflicts = !!deps.rebaseDraft && (requiresFinal || deps.resolveCheckpointConflicts === true);
+    let rebased = false;
+    let expectation!: ReturnType<typeof buildWorkoutWriteExpectation>;
+    let alreadyFinalized = false;
+    let result!: Awaited<ReturnType<WorkoutSyncDeps['saveWorkout']>>;
+
+    for (let rebaseCount = 0; ; rebaseCount += 1) {
+      const { writeId, reused: writeIdReused } = draftWriteId(draft);
+      if (!writeIdReused) {
+        try {
+          await deps.setPendingWrite(userId, targetSessionId, { writeId, version: draft.version });
+        } catch {
+          // best-effort: brak persystencji pendingWriteId nie blokuje zapisu
+        }
       }
-    }
 
-    const baseExercisesPayload = buildDraftBaseExercisesPayload(draft);
-    const exercisesPayload = buildDraftV2ExercisesPayload(draft);
-    const finalizedAt = requiresFinal ? draft.finalizedAt ?? now() : undefined;
-    // Z142: duration do ostatniej realnej aktywności (clamp porzuconej sesji);
-    // completedAt ZOSTAJE momentem faktycznego zapisu (porządek syncu i historia).
-    const durationSec = requiresFinal
-      ? computeEffectiveDurationSec({
-        startedAt: draft.startedAt,
-        finalizedAt,
-        lastActivityAt: draft.lastActivityAt,
-      })
-      : undefined;
-    const saveOptions: WorkoutSaveOptions = {
-      cycleId: draft.cycleId ?? undefined,
-      notes: draft.dayNotes,
-      skippedExercises: draft.skippedExercises,
-      dayName: draft.dayName || undefined,
-      dayFocus: draft.dayFocus || undefined,
-      ...(requiresFinal && { completed: true }),
-      ...(durationSec !== undefined && { durationSec }),
-      // Z155: checkpointy też niosą startedAt — backend rozpoznaje aktywny trening.
-      ...(draft.startedAt ? { startedAt: draft.startedAt } : {}),
-      ...(finalizedAt !== undefined && { completedAt: finalizedAt }),
-      expectedRevision: draft.cloudRevision ?? 0,
-      writeId,
-    };
+      const baseExercisesPayload = buildDraftBaseExercisesPayload(draft);
+      const exercisesPayload = buildDraftV2ExercisesPayload(draft);
+      const finalizedAt = requiresFinal ? draft.finalizedAt ?? now() : undefined;
+      // Z142: duration do ostatniej realnej aktywności (clamp porzuconej sesji);
+      // completedAt ZOSTAJE momentem faktycznego zapisu (porządek syncu i historia).
+      const durationSec = requiresFinal
+        ? computeEffectiveDurationSec({
+          startedAt: draft.startedAt,
+          finalizedAt,
+          lastActivityAt: draft.lastActivityAt,
+        })
+        : undefined;
+      const saveOptions: WorkoutSaveOptions = {
+        cycleId: draft.cycleId ?? undefined,
+        notes: draft.dayNotes,
+        skippedExercises: draft.skippedExercises,
+        dayName: draft.dayName || undefined,
+        dayFocus: draft.dayFocus || undefined,
+        ...(requiresFinal && { completed: true }),
+        ...(durationSec !== undefined && { durationSec }),
+        // Z155: checkpointy też niosą startedAt — backend rozpoznaje aktywny trening.
+        ...(draft.startedAt ? { startedAt: draft.startedAt } : {}),
+        ...(finalizedAt !== undefined && { completedAt: finalizedAt }),
+        expectedRevision: draft.cloudRevision ?? 0,
+        writeId,
+      };
 
-    const expectation = buildWorkoutWriteExpectation(baseExercisesPayload, saveOptions);
-    const existingFinalWorkout = requiresFinal ? serverWorkout : null;
-    // Odpowiedź poprzedniego zapisu mogła zginąć po przejściu appki do tła.
-    // Jeżeli finalna treść już jest w chmurze, nie nadpisujemy jej starym revisionem.
-    const alreadyFinalized = matchesFinalWorkoutContent(existingFinalWorkout, expectation);
-    const result = alreadyFinalized && !draft.pendingHealthGrant
-      ? {
-        success: true as const,
-        updatedAt: existingFinalWorkout?.updatedAt,
-        revision: existingFinalWorkout?.revision,
-      }
-      : await guarded(
-        deps.saveWorkout(targetSessionId, exercisesPayload, saveOptions, {
-          healthGrant: draft.pendingHealthGrant ?? null,
-          ...(draft.pendingHealthGrant && { healthMode: 'replace' as const }),
-        }),
-        requiresFinal ? 'final-save' : 'checkpoint-save',
-        requiresFinal ? finalTimeoutMs : checkpointTimeoutMs,
-      );
+      expectation = buildWorkoutWriteExpectation(baseExercisesPayload, saveOptions);
+      const existingFinalWorkout = requiresFinal ? serverWorkout : null;
+      // Odpowiedź poprzedniego zapisu mogła zginąć po przejściu appki do tła.
+      // Jeżeli finalna treść już jest w chmurze, nie nadpisujemy jej starym revisionem.
+      alreadyFinalized = matchesFinalWorkoutContent(existingFinalWorkout, expectation);
+      result = alreadyFinalized && !draft.pendingHealthGrant
+        ? {
+          success: true as const,
+          updatedAt: existingFinalWorkout?.updatedAt,
+          revision: existingFinalWorkout?.revision,
+        }
+        : await guarded(
+          deps.saveWorkout(targetSessionId, exercisesPayload, saveOptions, {
+            healthGrant: draft.pendingHealthGrant ?? null,
+            ...(draft.pendingHealthGrant && { healthMode: 'replace' as const }),
+          }),
+          requiresFinal ? 'final-save' : 'checkpoint-save',
+          requiresFinal ? finalTimeoutMs : checkpointTimeoutMs,
+        );
 
-    if (!result.success) {
+      if (result.success) break;
+
       const error = result.error;
-      if (isRevisionConflictError(error)) {
-        return { success: false, conflict: true, error, sessionId: targetSessionId, promotedSessionId };
+      if (!isRevisionConflictError(error)) {
+        return { success: false, error, sessionId: targetSessionId, promotedSessionId, ...(rebased && { rebased }) };
       }
-      return { success: false, error, sessionId: targetSessionId, promotedSessionId };
+
+      // Konflikt rewizji = baza draftu rozjechała się z chmurą: zgubiony ACK
+      // własnego zapisu (zgaszony ekran, słaby zasięg na siłowni) albo zapis
+      // z innego urządzenia/zegarka. User nie ma tu nic do zdecydowania:
+      // scalamy per seria, bierzemy świeżą rewizję i ponawiamy.
+      if (canResolveConflicts && rebaseCount < MAX_ENGINE_CONFLICT_REBASES) {
+        const cloud = await guarded(deps.getFromServer(targetSessionId), 'conflict-read');
+        if (cloud) {
+          await deps.rebaseDraft!(userId, targetSessionId, cloud);
+          const rebasedDraft = await deps.loadDraft(userId, targetSessionId);
+          if (rebasedDraft) {
+            draft = rebasedDraft;
+            serverWorkout = cloud;
+            rebased = true;
+            continue;
+          }
+        }
+      } else if (isWriteIdReusedError(error)) {
+        // Bez scalania przynajmniej nie ponawiaj z tym samym, spalonym writeId.
+        try {
+          await deps.setPendingWrite(userId, targetSessionId, null);
+        } catch {
+          // best-effort: kolejna zmiana treści i tak da nowy writeId
+        }
+      }
+      return {
+        success: false,
+        conflict: true,
+        error,
+        sessionId: targetSessionId,
+        promotedSessionId,
+        ...(rebased && { rebased }),
+      };
     }
 
     if (result.health === 'pending') {
@@ -387,6 +441,7 @@ const runSync = async (
         sessionId: targetSessionId,
         promotedSessionId,
         syncedDraftVersion: draft.version,
+        ...(rebased && { rebased }),
         healthWritePending: true,
         draftRetained: true,
       };
@@ -465,6 +520,7 @@ const runSync = async (
         sessionId: targetSessionId,
         promotedSessionId,
         syncedDraftVersion: draft.version,
+        ...(rebased && { rebased }),
         ...(cleanupFailed && { cleanupFailed }),
         ...(draftRetained && { draftRetained }),
         ...(cloudUnconfirmed && { cloudUnconfirmed, unconfirmedReason }),
@@ -488,6 +544,7 @@ const runSync = async (
       sessionId: targetSessionId,
       promotedSessionId,
       syncedDraftVersion: draft.version,
+      ...(rebased && { rebased }),
       ...(markSyncedFailed && { markSyncedFailed }),
     };
   } catch (err) {

@@ -1,4 +1,5 @@
-import type { SetData, ExerciseMetrics } from '@/types';
+import type { SetData, ExerciseMetrics, WorkoutSession } from '@/types';
+import { mergeDraftWithCloudWorkout } from '@/lib/workout-cross-device-merge';
 import { workoutDraft } from '@/lib/workout-draft';
 import { isProvisionalWorkoutSessionId } from '@/lib/workout-session';
 import type { ActiveHealthGrant } from '@/lib/legal-versions';
@@ -1646,6 +1647,30 @@ export const workoutDraftDb = {
       ...(cloudState.updatedAt !== undefined && { cloudUpdatedAt: cloudState.updatedAt }),
       ...(cloudState.revision !== undefined && { cloudRevision: cloudState.revision }),
     }));
+  },
+
+  /**
+   * 2026-11-30: konflikt rewizji rozwiązywany bez udziału usera (silnik syncu).
+   * Atomowo: scalenie per seria z wersją z chmury (nowsza seria wygrywa, nadwyżka
+   * z obu stron zostaje — ta sama reguła co Z228 w WorkoutDay), świeża rewizja
+   * jako baza kolejnego zapisu i unieważnienie writeId poprzedniej próby.
+   * Wersja draftu rośnie TYLKO, gdy chmura coś dołożyła: sam zgubiony ACK
+   * (chmura = starsza kopia tego draftu) nie zmienia treści ani wersji.
+   */
+  async rebaseDraftOnCloud(userId: string, sessionId: string, cloud: WorkoutSession): Promise<void> {
+    await updateDraft(userId, sessionId, draft => {
+      const merged = mergeDraftWithCloudWorkout(draft, cloud);
+      const content = (d: ActiveWorkoutDraft) => JSON.stringify([
+        d.exerciseSets, d.exerciseNotes, d.exerciseNames ?? {}, d.exerciseMetrics,
+      ]);
+      const contentChanged = content(merged) !== content(draft);
+      return {
+        ...merged,
+        ...(contentChanged && { version: draft.version + 1, dirty: true }),
+        pendingWriteId: null,
+        pendingWriteVersion: null,
+      };
+    });
   },
 
   /** Zachowuje writeId i dirty, ale utrwala revision bazy po częściowym sukcesie. */

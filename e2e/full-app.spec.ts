@@ -1899,7 +1899,7 @@ test.describe('Auto-resume (Z49)', () => {
     await expect(page).toHaveURL(/#\/workout\/day-1\?.*session=/, { timeout: 7000 });
   });
 
-  test('draft finalSyncPending zostaje na Dashboardzie z kartą sync', async ({ page }) => {
+  test('draft finalSyncPending nie pokazuje na Dashboardzie prośby o synchronizację', async ({ page }) => {
     await navigateAndWait(page, '/');
 
     const today = localToday();
@@ -1926,8 +1926,10 @@ test.describe('Auto-resume (Z49)', () => {
 
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
-    // Pending final has a direct retry banner; no automatic return to the workout.
-    await expect(page.getByTestId('dashboard-sync-banner')).toBeVisible({ timeout: 7000 });
+    // 2026-11-30: pending final syncs in the background with no banner and no
+    // automatic return to the workout.
+    await expect(page.getByTestId('dash-hero')).toBeVisible({ timeout: 7000 });
+    await expect(page.getByTestId('dashboard-sync-banner')).toHaveCount(0);
     await expect(page.getByText('Trening zakończony lokalnie')).toHaveCount(0);
     await expect(page).toHaveURL(/#\/?$/);
   });

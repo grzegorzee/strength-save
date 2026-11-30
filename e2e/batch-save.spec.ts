@@ -160,7 +160,10 @@ test.describe('Batch Save Workflow', () => {
     expect(loaded?.exerciseSets['dead-bug']).toHaveLength(4);
   });
 
-  test('recovered final-sync-pending draft is visible to the user', async ({ page }) => {
+  // 2026-11-30 (zgłoszenie właściciela): zakończony trening czekający na zapis
+  // nie pokazuje „Trening zakończony lokalnie / Synchronizuj teraz / Usuń szkic".
+  // Podsumowanie wygląda normalnie, a zapis do chmury domyka się sam w tle.
+  test('recovered final-sync-pending draft shows the summary with no sync prompt', async ({ page }) => {
     await page.goto('./#/');
     await page.waitForLoadState('domcontentloaded');
 
@@ -194,11 +197,15 @@ test.describe('Batch Save Workflow', () => {
     await page.goto('./#/workout/day-1');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.getByText('Trening zakończony lokalnie')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Synchronizuj teraz' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Usuń szkic' })).toBeVisible();
-    await page.getByRole('button', { name: 'Zamknij' }).click();
+    // Podsumowanie z notatką dnia; tonaż liczy też odhaczoną rozgrzewkę
+    // (6×20 + 6×30 = 300 kg, reguła 2026-11-30).
+    await expect(page.getByText('offline finish')).toBeVisible();
+    await expect(page.getByText('300', { exact: true })).toBeVisible();
     await expect(page.getByText('Trening zakończony lokalnie')).toHaveCount(0);
+    await expect(page.getByText('Nie udało się zapisać treningu na koncie')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Synchronizuj teraz' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Usuń szkic' })).toHaveCount(0);
+    await expect(page.getByText('Ten trening ma nowszą wersję w chmurze')).toHaveCount(0);
   });
 
   test('sync center shows active local draft and quick actions', async ({ page }) => {
@@ -316,9 +323,11 @@ test.describe('Batch Save Workflow', () => {
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
 
-    // Owner feedback: pending writes keep a direct retry until acknowledged.
-    await expect(page.getByTestId('dashboard-sync-banner')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Synchronizuj teraz', exact: true })).toBeVisible();
+    // Owner feedback 2026-11-30: an ordinary pending write is not the customer's
+    // business. No banner, no retry button; background sync finishes it.
+    await expect(page.getByTestId('dash-hero')).toBeVisible();
+    await expect(page.getByTestId('dashboard-sync-banner')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Synchronizuj teraz', exact: true })).toHaveCount(0);
     await expect(page.getByText('Otwórz centrum synchronizacji')).toHaveCount(0);
   });
 
@@ -375,7 +384,7 @@ test.describe('Batch Save Workflow', () => {
   // kompaktowy baner, a po powrocie sieci AutoSync domyka trening SAM (promocja
   // provisional + final przez mock chmury e2e), baner znika, jest toast
   // "Trening zapisany w chmurze".
-  test('offline finish is silent, retry banner shows, reconnect syncs by itself', async ({ page }) => {
+  test('offline finish is silent, no sync prompt, reconnect syncs by itself', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('fittracker_e2e_cloud_writes', 'true'));
     const today = localToday();
     // Rozgrzanie lazy chunków (Dashboard + WorkoutDay) ONLINE: offline nie da
@@ -409,13 +418,14 @@ test.describe('Batch Save Workflow', () => {
     await expect(page.getByText('Trening zapisano lokalnie')).toHaveCount(0);
 
     await page.evaluate(() => { window.location.hash = '#/'; });
-    await expect(page.getByTestId('dashboard-sync-banner')).toBeVisible();
+    await expect(page.getByTestId('dash-hero')).toBeVisible();
+    await expect(page.getByTestId('dashboard-sync-banner')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Otwórz centrum synchronizacji' })).toHaveCount(0);
 
     // Sieć wraca: bez klikania trening ląduje w chmurze (mock), draft znika.
     await page.context().setOffline(false);
-    await expect(page.getByTestId('dashboard-sync-banner')).toHaveCount(0, { timeout: 20_000 });
-    await expect(page.getByText('Trening zapisany w chmurze').first()).toBeVisible();
+    await expect(page.getByText('Trening zapisany w chmurze').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('dashboard-sync-banner')).toHaveCount(0);
     const cloud = await page.evaluate(() => JSON.parse(localStorage.getItem('fittracker_e2e_workouts') ?? '[]') as Array<{ id: string; dayId: string; completed: boolean; exercises: unknown[] }>);
     const synced = cloud.find((w) => w.dayId === 'day-1' && w.completed);
     expect(synced).toBeTruthy();

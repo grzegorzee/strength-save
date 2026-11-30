@@ -30,6 +30,10 @@ export const classifyWorkoutSyncError = (error: unknown): WorkoutSyncErrorCode =
     message.includes('workout_conflict')
     || message.includes('workout_revision_unknown')
     || message.includes('revision-conflict')
+    // 2026-11-30: backend odrzuca ponowne użycie writeId z inną treścią (np. final
+    // po checkpoincie, którego ACK zginął). To też rozjazd bazy z chmurą — ta sama
+    // naprawa: świeża rewizja + nowy writeId, nie „nieznany błąd" bez wyjścia.
+    || message.includes('workout_write_id_reused')
   ) return 'revision-conflict';
   if (message.includes('workout_not_found') || message.includes('not-found')) return 'not-found';
   if (
@@ -108,6 +112,10 @@ export const workoutSyncErrorMessageKey = (error: unknown): WorkoutSyncErrorMess
 
 export const isRevisionConflictError = (error: unknown): boolean => (
   classifyWorkoutSyncError(error) === 'revision-conflict'
+);
+
+export const isWriteIdReusedError = (error: unknown): boolean => (
+  workoutSyncErrorText(error).toLowerCase().includes('workout_write_id_reused')
 );
 
 // Local-wins (Z87): konflikt rewizji rozwiązujemy automatycznie na korzyść wersji

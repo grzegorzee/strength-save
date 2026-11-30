@@ -32,8 +32,12 @@ import { notifyDeferredSyncSuccess } from '@/lib/sync-notification';
 // provisional→remote wymagała WEJŚCIA w ekran treningu i baner "rozpoczęty offline"
 // wisiał na Dashboardzie mimo sieci. Dirty remote w żywym WorkoutDay ma swój
 // rytm checkpointów; po wyjściu z tego ekranu przejmuje go AutoSync.
-// Konflikt wersji (WORKOUT_CONFLICT) zostaje
-// w kolejce do ręcznego rozwiązania dialogiem w treningu.
+// Konflikt wersji (WORKOUT_CONFLICT): do 2026-11-30 wpis zostawał w kolejce „do
+// ręcznego rozwiązania dialogiem w treningu" — dialogu od Z87 nie ma, więc
+// zakończony trening wisiał poza chmurą bez końca (zgłoszenie właściciela,
+// zrzuty IMG_3034-3036). Teraz silnik sam scala draft z chmurą i ponawia;
+// wyjątek: checkpoint przy OTWARTYM ekranie treningu, gdzie scalanie należy do
+// WorkoutDay (musi odświeżyć własny stan).
 //
 // WP-C (X38), incydent 2026-08-26 (szybki trening właściciela został skorupą
 // revision 0 w chmurze, zero błędów w telemetrii). Zasady:
@@ -106,9 +110,11 @@ export const AutoSyncOnReconnect = () => {
         );
         // Bug 37 (X30) + WP-C (X38): `now` włącza backoff (full jitter, cap 60 s);
         // ręczne "Ponów" w Sync Center dalej idzie bez backoffu.
+        // Konflikt parkujemy już tylko dla niezakończonej sesji przy otwartym
+        // ekranie treningu (tam rozwiązuje go WorkoutDay); resztę scala silnik.
         const entries = collectRetryableSyncEntries(activeDrafts, queueEntries, { now: Date.now() })
           .filter(({ entry }) => (entry.finalSyncPending || entry.sessionOrigin === 'provisional' || !isWorkoutRoute)
-            && !conflictSessionIds.has(entry.sessionId));
+            && !(isWorkoutRoute && !entry.finalSyncPending && conflictSessionIds.has(entry.sessionId)));
         if (entries.length === 0) return;
 
         for (const { entry } of entries) {
@@ -121,8 +127,12 @@ export const AutoSyncOnReconnect = () => {
           const draftBefore = kind === 'final' ? await workoutDraftDb.loadDraft(uid, entry.sessionId) : null;
           if (!isCurrent()) break;
           attempts += 1;
-          const outcome = await syncWorkoutSession(uid, entry.sessionId, kind, syncDeps);
+          const outcome = await syncWorkoutSession(uid, entry.sessionId, kind, {
+            ...syncDeps,
+            resolveCheckpointConflicts: !isWorkoutRoute,
+          });
           if (!isCurrent()) break;
+          if (outcome.rebased) trackTelemetryEvent(uid, 'revision_conflict_auto_resolved');
           if (outcome.promotedSessionId) {
             trackTelemetryEvent(uid, 'provisional_session_promoted');
           }

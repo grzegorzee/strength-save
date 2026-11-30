@@ -40,12 +40,15 @@ export const useDashboardWorkoutSync = (uid: string) => {
     const isCurrent = () => mounted.current && currentOwner.current === owner;
     let incomplete = false;
     try {
-      // A deliberate retry also tries permanent failures. The engine retains
-      // their original revision/writeId; only the recovery dialog may resolve
-      // a conflict by an explicit user choice.
+      // A deliberate retry also tries permanent failures. 2026-11-30: a revision
+      // conflict is merged per set and retried by the engine itself (Dashboard is
+      // never the live workout screen, so checkpoints may be merged here too).
       for (const entry of pendingEntries) {
         if (!isCurrent()) return;
-        const outcome = await syncWorkoutSession(uid, entry.sessionId, syncKindForEntry(entry), syncDeps);
+        const outcome = await syncWorkoutSession(uid, entry.sessionId, syncKindForEntry(entry), {
+          ...syncDeps,
+          resolveCheckpointConflicts: true,
+        });
         if (!isCurrent()) return;
         if (!outcome.success) {
           incomplete = true;

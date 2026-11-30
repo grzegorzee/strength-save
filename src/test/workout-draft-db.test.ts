@@ -551,6 +551,50 @@ describe('workoutDraftDb', () => {
     expect(loaded?.pendingWriteVersion).toBeUndefined();
   });
 
+  // 2026-11-30: konflikt rewizji naprawia silnik syncu — magazyn musi umieć
+  // atomowo scalić szkic z wersją z chmury i przyjąć świeżą bazę.
+  it('rebaseDraftOnCloud: zgubiony ACK (chmura = starsza kopia) odświeża bazę, treść i wersja bez zmian', async () => {
+    await workoutDraftDb.saveActiveDraft({
+      ...baseDraft,
+      finalSyncPending: true,
+      cloudRevision: 1,
+      pendingWriteId: 'write-lost',
+      pendingWriteVersion: 1,
+    });
+
+    await workoutDraftDb.rebaseDraftOnCloud('user-1', baseDraft.sessionId, {
+      id: baseDraft.sessionId, userId: 'user-1', dayId: 'day-1', date: '2026-04-03',
+      completed: false, revision: 2, updatedAt: 150,
+      exercises: [{ exerciseId: 'ex-1', sets: [{ reps: 10, weight: 50, completed: true }] }],
+    });
+
+    const loaded = await workoutDraftDb.loadDraft('user-1', baseDraft.sessionId);
+    expect(loaded).toMatchObject({ cloudRevision: 2, cloudUpdatedAt: 150, version: 1, finalSyncPending: true });
+    // Lokalna, pełniejsza treść wygrywa — nic nie zostało cofnięte do chmury.
+    expect(loaded?.exerciseSets['ex-1']).toEqual(baseDraft.exerciseSets['ex-1']);
+    expect(loaded?.exerciseNotes).toEqual(baseDraft.exerciseNotes);
+    // Stary writeId nie może wrócić w kolejnej próbie.
+    expect(loaded?.pendingWriteId ?? null).toBeNull();
+  });
+
+  it('rebaseDraftOnCloud: nadwyżka z chmury zostaje dołożona, wersja rośnie, lokalne serie nie giną', async () => {
+    await workoutDraftDb.saveActiveDraft({ ...baseDraft, cloudRevision: 1 });
+
+    await workoutDraftDb.rebaseDraftOnCloud('user-1', baseDraft.sessionId, {
+      id: baseDraft.sessionId, userId: 'user-1', dayId: 'day-1', date: '2026-04-03',
+      completed: false, revision: 4, updatedAt: 150,
+      exercises: [
+        { exerciseId: 'ex-1', sets: [{ reps: 10, weight: 50, completed: true }] },
+        { exerciseId: 'ex-watch', sets: [{ reps: 12, weight: 20, completed: true }] },
+      ],
+    });
+
+    const loaded = await workoutDraftDb.loadDraft('user-1', baseDraft.sessionId);
+    expect(loaded).toMatchObject({ cloudRevision: 4, version: 2, dirty: true });
+    expect(loaded?.exerciseSets['ex-1']).toHaveLength(2);
+    expect(loaded?.exerciseSets['ex-watch']).toEqual([{ reps: 12, weight: 20, completed: true }]);
+  });
+
   it('setPendingWrite i ACK są mirrorowane do journalu na wypadek utraty IDB', async () => {
     const healthyFactory = window.indexedDB;
     await workoutDraftDb.saveActiveDraft(baseDraft);

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { syncWorkoutSession, type WorkoutSyncDeps } from '@/lib/workout-sync-engine';
+import { MAX_ENGINE_CONFLICT_REBASES, syncWorkoutSession, type WorkoutSyncDeps } from '@/lib/workout-sync-engine';
+import { mergeDraftWithCloudWorkout } from '@/lib/workout-cross-device-merge';
 import { classifyWorkoutSyncError } from '@/lib/workout-sync-conflict';
 import { buildWorkoutDraftSnapshot } from '@/lib/workout-draft-snapshot';
 import { resolveWriteAttempt } from '@/lib/workout-write-attempt';
@@ -676,5 +677,228 @@ describe('WP-C (X38): timeouty i potwierdzenie po commicie', () => {
 
     expect(outcome.success).toBe(true);
     expect(outcome.cloudUnconfirmed).toBeUndefined();
+  });
+});
+
+// 2026-11-30 (zgłoszenie właściciela, zrzuty IMG_3034-3036): zakończony trening
+// wisiał na „czeka na zapis", ręczne „Synchronizuj teraz" kończyło się banerem
+// „Ten trening ma nowszą wersję w chmurze" i nic tego nie rozwiązywało. Konflikt
+// rewizji ma naprawiać silnik: scalenie per seria + świeża baza + nowy writeId.
+// Testy grają SEKWENCJE na udawanym serwerze z prawdziwą regułą CAS backendu.
+describe('syncWorkoutSession: konflikt rewizji rozwiązywany bez udziału usera', () => {
+  type ServerState = {
+    revision: number;
+    lastWriteId: string | null;
+    lastWriteDigest: string | null;
+    completed: boolean;
+    exercises: WorkoutSession['exercises'];
+  };
+
+  const makeWorld = (init: {
+    draft: ActiveWorkoutDraft;
+    server: Partial<ServerState>;
+    withRebase?: boolean;
+    bumpOnEverySave?: boolean;
+  }) => {
+    let draft: ActiveWorkoutDraft | null = init.draft;
+    const server: ServerState = {
+      revision: 1,
+      lastWriteId: null,
+      lastWriteDigest: null,
+      completed: false,
+      exercises: [{ exerciseId: 'ex-1', sets: [{ reps: 8, weight: 100, completed: true }] }],
+      ...init.server,
+    };
+    const snapshot = (): WorkoutSession => makeCloudWorkout({
+      revision: server.revision,
+      completed: server.completed,
+      exercises: structuredClone(server.exercises),
+      updatedAt: 500 + server.revision,
+    });
+    const writes: Array<{ expectedRevision: number | null; writeId: string; completed?: boolean; exercises: unknown[] }> = [];
+
+    const deps = {
+      loadDraft: vi.fn(async (_u: string, sessionId: string) => (draft && draft.sessionId === sessionId ? draft : null)),
+      // Ta sama kolejność reguł co functions/src/workout-sync-v2.ts.
+      saveWorkout: vi.fn(async (
+        _sessionId: string,
+        exercises: unknown[],
+        options: { expectedRevision: number | null; writeId: string; completed?: boolean },
+      ) => {
+        writes.push({ ...options, exercises });
+        if (init.bumpOnEverySave) server.revision += 1; // drugie urządzenie pisze bez przerwy
+        const digest = JSON.stringify([exercises, options.completed ?? false]);
+        if (server.lastWriteId === options.writeId) {
+          if (server.lastWriteDigest !== digest) return { success: false, error: 'aborted: WORKOUT_WRITE_ID_REUSED' };
+          return { success: true, revision: server.revision, updatedAt: 900, alreadyApplied: true };
+        }
+        if (server.revision !== options.expectedRevision) return { success: false, error: 'aborted: WORKOUT_CONFLICT' };
+        server.revision += 1;
+        server.lastWriteId = options.writeId;
+        server.lastWriteDigest = digest;
+        server.completed = options.completed ?? server.completed;
+        server.exercises = structuredClone(exercises) as WorkoutSession['exercises'];
+        return { success: true, revision: server.revision, updatedAt: 900 };
+      }),
+      getFromServer: vi.fn(async () => snapshot()),
+      createSession: vi.fn(async () => ({ session: null as WorkoutSession | null, error: 'NOT_EXPECTED' })),
+      markPromoted: vi.fn(async () => undefined),
+      markSynced: vi.fn(async () => undefined),
+      setCloudBaseline: vi.fn(async () => undefined),
+      setPendingWrite: vi.fn(async (_u: string, _s: string, pending: { writeId: string; version: number } | null) => {
+        if (draft) draft = { ...draft, pendingWriteId: pending?.writeId ?? null, pendingWriteVersion: pending?.version ?? null };
+      }),
+      markHealthPending: vi.fn(async () => undefined),
+      clearDraftIfVersion: vi.fn(async (_u: string, _s: string, version: number) => {
+        if (draft && draft.version <= version) { draft = null; return true; }
+        return false;
+      }),
+      ...(init.withRebase !== false && {
+        // Wierna kopia workoutDraftDb.rebaseDraftOnCloud (ten sam czysty merge).
+        rebaseDraft: vi.fn(async (_u: string, _s: string, cloud: WorkoutSession) => {
+          if (!draft) return;
+          const merged = mergeDraftWithCloudWorkout(draft, cloud);
+          const changed = JSON.stringify(merged.exerciseSets) !== JSON.stringify(draft.exerciseSets);
+          draft = {
+            ...merged,
+            ...(changed && { version: draft.version + 1, dirty: true }),
+            pendingWriteId: null,
+            pendingWriteVersion: null,
+          };
+        }),
+      }),
+      queue: { remove: vi.fn(), upsertFromDraft: vi.fn() },
+      isOnline: () => true,
+      now: () => 5000,
+    } satisfies WorkoutSyncDeps;
+
+    return { deps, server, writes, currentDraft: () => draft };
+  };
+
+  const finalizedDraft = (over: Partial<ActiveWorkoutDraft> = {}) => makeDraft({
+    finalSyncPending: true,
+    completedLocally: true,
+    finalizedAt: 4000,
+    exerciseSets: {
+      'ex-1': [
+        { reps: 8, weight: 100, completed: true },
+        { reps: 8, weight: 100, completed: true },
+      ],
+    },
+    ...over,
+  });
+
+  it('zgubiony ACK checkpointu → „Zakończ": final dochodzi do chmury, zero konfliktu dla usera', async () => {
+    // Checkpoint doszedł (chmura rev 2), odpowiedź zginęła przy zgaszonym ekranie:
+    // szkic nadal myśli, że baza to rev 1.
+    const world = makeWorld({ draft: finalizedDraft({ cloudRevision: 1 }), server: { revision: 2, lastWriteId: 'w-lost' } });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'final', world.deps);
+
+    expect(outcome.success).toBe(true);
+    expect(outcome.conflict).toBeUndefined();
+    expect(outcome.rebased).toBe(true);
+    expect(world.writes.map(w => w.expectedRevision)).toEqual([1, 2]);
+    expect(world.server.completed).toBe(true);
+    expect(world.server.exercises[0].sets).toHaveLength(2);
+    // Trening w chmurze = szkic znika, nic nie „czeka na synchronizację".
+    expect(world.currentDraft()).toBeNull();
+  });
+
+  it('final z writeId zgubionego checkpointu (WORKOUT_WRITE_ID_REUSED) nie zapętla się na zawsze', async () => {
+    // Najgorszy wariant: wersja szkicu bez zmian, więc silnik ponownie używa
+    // writeId checkpointu, a backend odrzuca go jako „to samo id, inna treść".
+    const draft = finalizedDraft({ cloudRevision: 1, pendingWriteId: 'w-checkpoint', pendingWriteVersion: 3 });
+    const world = makeWorld({
+      draft,
+      server: { revision: 2, lastWriteId: 'w-checkpoint', lastWriteDigest: 'digest-checkpointu' },
+    });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'final', world.deps);
+
+    expect(outcome.success).toBe(true);
+    expect(world.writes[0].writeId).toBe('w-checkpoint');
+    expect(world.writes[1].writeId).not.toBe('w-checkpoint');
+    expect(world.writes[1].expectedRevision).toBe(2);
+    expect(world.server.completed).toBe(true);
+    expect(classifyWorkoutSyncError('aborted: WORKOUT_WRITE_ID_REUSED')).toBe('revision-conflict');
+  });
+
+  it('seria dopisana z innego urządzenia zostaje: w chmurze ląduje suma obu stron', async () => {
+    const world = makeWorld({
+      draft: finalizedDraft({ cloudRevision: 1 }),
+      server: {
+        revision: 2,
+        exercises: [
+          { exerciseId: 'ex-1', sets: [{ reps: 8, weight: 100, completed: true }] },
+          // Ćwiczenie zalogowane np. z zegarka, którego telefon nie widział.
+          { exerciseId: 'ex-watch', sets: [{ reps: 12, weight: 20, completed: true }] },
+        ],
+      },
+    });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'final', world.deps);
+
+    expect(outcome.success).toBe(true);
+    const ids = world.server.exercises.map(e => e.exerciseId).sort();
+    expect(ids).toEqual(['ex-1', 'ex-watch']);
+    expect(world.server.exercises.find(e => e.exerciseId === 'ex-1')!.sets).toHaveLength(2);
+    expect(world.server.exercises.find(e => e.exerciseId === 'ex-watch')!.sets).toHaveLength(1);
+  });
+
+  it('checkpoint przy otwartym ekranie treningu: silnik NIE scala (robi to WorkoutDay), zwraca konflikt', async () => {
+    const world = makeWorld({ draft: makeDraft({ cloudRevision: 1 }), server: { revision: 2 } });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'checkpoint', world.deps);
+
+    expect(outcome.success).toBe(false);
+    expect(outcome.conflict).toBe(true);
+    expect(world.deps.rebaseDraft).not.toHaveBeenCalled();
+    expect(world.writes).toHaveLength(1);
+  });
+
+  it('checkpoint w tle (resolveCheckpointConflicts): scala i zapisuje', async () => {
+    const world = makeWorld({ draft: makeDraft({ cloudRevision: 1 }), server: { revision: 2 } });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'checkpoint', { ...world.deps, resolveCheckpointConflicts: true });
+
+    expect(outcome.success).toBe(true);
+    expect(outcome.rebased).toBe(true);
+    expect(world.server.revision).toBe(3);
+  });
+
+  it('drugie urządzenie pisze bez przerwy: bieg kończy się po limicie prób, szkic zostaje nietknięty', async () => {
+    const world = makeWorld({ draft: finalizedDraft({ cloudRevision: 1 }), server: { revision: 2 }, bumpOnEverySave: true });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'final', world.deps);
+
+    expect(outcome.success).toBe(false);
+    expect(outcome.conflict).toBe(true);
+    expect(outcome.rebased).toBe(true);
+    expect(world.writes).toHaveLength(1 + MAX_ENGINE_CONFLICT_REBASES);
+    // Niezmiennik „dane usera są święte": nieudany bieg niczego nie kasuje.
+    expect(world.currentDraft()?.exerciseSets['ex-1']).toHaveLength(2);
+    expect(world.currentDraft()?.finalSyncPending).toBe(true);
+  });
+
+  it('adapter bez rebaseDraft zachowuje stare zachowanie (konflikt wraca do wywołującego)', async () => {
+    const world = makeWorld({ draft: finalizedDraft({ cloudRevision: 1 }), server: { revision: 2 }, withRebase: false });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'final', world.deps);
+
+    expect(outcome.success).toBe(false);
+    expect(outcome.conflict).toBe(true);
+    expect(world.writes).toHaveLength(1);
+  });
+
+  it('stary przepływ bez konfliktu: jeden zapis, bez scalania i bez flagi rebased', async () => {
+    const world = makeWorld({ draft: finalizedDraft({ cloudRevision: 1 }), server: { revision: 1 } });
+
+    const outcome = await syncWorkoutSession('u1', 's1', 'final', world.deps);
+
+    expect(outcome.success).toBe(true);
+    expect(outcome.rebased).toBeUndefined();
+    expect(world.deps.rebaseDraft).not.toHaveBeenCalled();
+    expect(world.writes).toHaveLength(1);
   });
 });

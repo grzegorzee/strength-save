@@ -100,7 +100,7 @@ import { workoutSyncQueue } from '@/lib/workout-sync-queue';
 import { WORKOUT_SYNC_STATE_CHANGED_EVENT, requestWorkoutAutoSync } from '@/lib/workout-sync-entries';
 import { trackTelemetryEvent } from '@/lib/app-telemetry';
 import { buildDraftFinalExpectation, buildWorkoutWriteExpectation, validateWorkoutCloudWrite } from '@/lib/workout-final-sync';
-import { classifyWorkoutSyncError, shouldAutoResolveConflict, workoutSyncErrorDetail, workoutSyncErrorMessageKey } from '@/lib/workout-sync-conflict';
+import { classifyWorkoutSyncError, isPermanentWorkoutSyncError, shouldAutoResolveConflict, workoutSyncErrorDetail, workoutSyncErrorMessageKey } from '@/lib/workout-sync-conflict';
 import { reportClientError } from '@/lib/error-telemetry';
 import { applySyncMarkers } from '@/lib/workout-sync-markers';
 import { syncWorkoutSession, type WorkoutSyncDeps } from '@/lib/workout-sync-engine';
@@ -244,6 +244,10 @@ const WorkoutDay = () => {
   const [isExplicitSaving, setIsExplicitSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dismissedDraftNoticeSessionId, setDismissedDraftNoticeSessionId] = useState<string | null>(null);
+  // 2026-11-30: zapis końcowy odrzucony TRWALE (uprawnienia / brak dokumentu /
+  // zły payload). Tylko wtedy user widzi komunikat o synchronizacji; brak sieci,
+  // timeout i konflikt wersji naprawiają się same w tle, bez żadnych banerów.
+  const [finalSyncBlockedSessionId, setFinalSyncBlockedSessionId] = useState<string | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>('idle');
   const [skippedExercises, setSkippedExercises] = useState<string[]>([]);
   const [activeDraft, setActiveDraft] = useState<ActiveWorkoutDraft | null>(null);
@@ -934,6 +938,8 @@ const WorkoutDay = () => {
       workoutDraftDb.setCloudBaseline(ownerId, draftSessionId, cloudState),
     setPendingWrite: (ownerId, draftSessionId, pending) =>
       workoutDraftDb.setPendingWrite(ownerId, draftSessionId, pending),
+    rebaseDraft: (ownerId, draftSessionId, cloud) =>
+      workoutDraftDb.rebaseDraftOnCloud(ownerId, draftSessionId, cloud),
     markHealthPending: (ownerId, draftSessionId, expectedVersion, cloudState) =>
       workoutDraftDb.markHealthWritePending(ownerId, draftSessionId, expectedVersion, cloudState),
     clearDraftIfVersion: (ownerId, draftSessionId, expectedVersion) =>
@@ -1007,6 +1013,19 @@ const WorkoutDay = () => {
     }
     const targetSessionId = outcome.sessionId;
 
+    if (!outcome.success && outcome.rebased) {
+      // Silnik scalił szkic z chmurą, ale zapis jeszcze nie doszedł: przejmij
+      // świeżą bazę, żeby kolejny zapis z tego ekranu nie cofnął jej do starej.
+      const rebasedDraft = await workoutDraftDb.loadDraft(uid, targetSessionId).catch(() => null);
+      if (rebasedDraft) {
+        if (activeDraftRef.current?.sessionId === targetSessionId) {
+          activeDraftRef.current = rebasedDraft;
+          setActiveDraft(rebasedDraft);
+        }
+        setQueuedDraft(prev => prev?.sessionId === targetSessionId ? rebasedDraft : prev);
+      }
+    }
+
     if (!outcome.success) {
       if (outcome.conflict) {
         // Z228: pobierz świeży cloud snapshot, zrób deterministyczny rebase per seria
@@ -1027,8 +1046,14 @@ const WorkoutDay = () => {
         }
         // Limit wyczerpany (drugie urządzenie aktywnie pisze): zostajemy przy drafcie
         // po ostatnim rebase; danych nie tracimy, kolejny checkpoint ponowi zapis.
-        setSaveError(t('workout.err.conflict'));
-        setAutoSaveStatus(requiresFinalSync ? 'final-sync-pending' : 'error');
+        // 2026-11-30: BEZ komunikatu „nowsza wersja w chmurze" — user nie ma tu
+        // nic do zrobienia. Licznik od nowa, żeby następny zapis znów mógł scalić
+        // (wcześniej zerował go tylko sukces i konflikt zostawał na zawsze);
+        // zakończony trening domyka AutoSync w tle.
+        conflictAutoResolveAttemptsRef.current = 0;
+        setSaveError(null);
+        setAutoSaveStatus(requiresFinalSync ? 'final-sync-pending' : 'local-only');
+        if (requiresFinalSync) requestWorkoutAutoSync();
         return { success: false, error: outcome.error };
       }
       const errorCode = classifyWorkoutSyncError(outcome.error);
@@ -1053,8 +1078,18 @@ const WorkoutDay = () => {
       } else {
         trackTelemetryEvent(uid, 'sync_failure');
       }
-      setSaveError(describeSyncError(outcome.error));
-      setAutoSaveStatus(requiresFinalSync ? 'final-sync-pending' : 'error');
+      // 2026-11-30: komunikat tylko dla błędu TRWAŁEGO (user musi coś zrobić).
+      // Reszta jest przejściowa: dane są w szkicu, ponowi je kolejny zapis albo
+      // AutoSync; diagnozę niesie telemetria poniżej, nie baner dla klienta.
+      if (isPermanentWorkoutSyncError(outcome.error)) {
+        setSaveError(describeSyncError(outcome.error));
+        setAutoSaveStatus(requiresFinalSync ? 'final-sync-pending' : 'error');
+        if (requiresFinalSync) setFinalSyncBlockedSessionId(targetSessionId);
+      } else {
+        setSaveError(null);
+        setAutoSaveStatus(requiresFinalSync ? 'final-sync-pending' : 'local-only');
+        if (requiresFinalSync) requestWorkoutAutoSync();
+      }
       void reportClientError(uid, {
         code: classifyWorkoutSyncError(outcome.error),
         phase: requiresFinalSync ? 'final' : 'checkpoint',
@@ -1066,6 +1101,7 @@ const WorkoutDay = () => {
 
     const syncedAt = Date.now();
     setSaveError(null);
+    setFinalSyncBlockedSessionId(null);
     // Udany sync domyka sesję zapisu: limit auto-resolve liczy się od nowa.
     conflictAutoResolveAttemptsRef.current = 0;
     if (outcome.cloudUnconfirmed) {
@@ -1177,9 +1213,11 @@ const WorkoutDay = () => {
       setExerciseMetrics(saved.exerciseMetrics);
       await syncDraftToFirebase(activeDraftRef.current?.finalSyncPending ? 'final' : 'checkpoint');
     } catch (err) {
-      // Offline/timeout: zostajemy przy lokalnym drafcie, user widzi komunikat,
-      // kolejny checkpoint ponowi zapis.
-      setSaveError(describeSyncError(err));
+      // Offline/timeout: zostajemy przy lokalnym drafcie, kolejny checkpoint
+      // ponowi zapis. Komunikat tylko dla błędu trwałego (2026-11-30).
+      if (isPermanentWorkoutSyncError(err instanceof Error ? err.message : err)) {
+        setSaveError(describeSyncError(err));
+      }
       void reportClientError(uid, {
         code: classifyWorkoutSyncError(err),
         phase: 'conflict-resolve',
@@ -2259,11 +2297,8 @@ const WorkoutDay = () => {
     }
 
     if (!result.success) {
-      toast({
-        title: t('workout.toast.noSyncTitle'),
-        description: t('workout.toast.noSyncDesc'),
-        variant: "destructive",
-      });
+      // 2026-11-30: bez czerwonego toastu „Brak synchronizacji". Przejściowa
+      // porażka ponawia się sama w tle, trwała zostaje widoczna w komunikacie.
       return;
     }
 
@@ -2752,10 +2787,19 @@ const WorkoutDay = () => {
   const sessionDurationSec = currentWorkoutForDuration?.durationSec ?? durationFromTimestamps ?? draftDurationSec;
 
   const DraftStatusNotice = () => {
-    if (isFinalSyncPending && dismissedDraftNoticeSessionId !== sessionId) {
+    // 2026-11-30 (zgłoszenie właściciela): „Trening zakończony lokalnie /
+    // Synchronizuj teraz / Usuń szkic" nie pokazuje się przy zwykłym oczekiwaniu
+    // na zapis — to robi się samo w tle. Komunikat z wyjściem (ponów / usuń)
+    // zostaje wyłącznie dla błędu trwałego, którego automat nie naprawi.
+    const finalSyncNeedsAttention = isFinalSyncPending && !!sessionId && (
+      finalSyncBlockedSessionId === sessionId
+      || workoutSyncQueue.list(uid).some(entry => entry.sessionId === sessionId && entry.permanent)
+    );
+    if (finalSyncNeedsAttention && dismissedDraftNoticeSessionId !== sessionId) {
       return (
         <WorkoutDraftStatusNotice
           kind="final-sync-pending"
+          message={saveError ?? undefined}
           busy={isExplicitSaving}
           onRetry={() => { void handleRetrySync(); }}
           onDiscard={() => { void handleDiscardLocalDraft(); }}

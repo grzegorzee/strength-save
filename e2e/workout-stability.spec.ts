@@ -33,7 +33,9 @@ test('Friday moved to Saturday: offline finish then auto-sync clears the summary
   await expect(page.getByText('Trening ukończony!')).toBeVisible();
   await page.getByTestId('workout-milestone-banner').click();
   await page.getByRole('button', { name: 'Pomiń ocenę' }).click();
-  await expect(page.getByRole('button', { name: 'Synchronizuj teraz', exact: true })).toBeVisible();
+  // 2026-11-30: zakończenie offline nie pokazuje żadnej prośby o synchronizację.
+  await expect(page.getByRole('button', { name: 'Synchronizuj teraz', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Trening zakończony lokalnie')).toHaveCount(0);
   await page.context().setOffline(false);
   await expect(page.getByText('Trening zapisany w chmurze').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Sobota. Wszystko jest już bezpieczne.', { exact: true })).toBeVisible();

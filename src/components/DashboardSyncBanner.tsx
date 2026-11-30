@@ -9,7 +9,11 @@ export const DashboardSyncBanner = ({ uid, onOpenSyncCenter }: {
 }) => {
   const { t } = useTranslation();
   const { pending, busy, failed, needsAttention, retry } = useDashboardWorkoutSync(uid);
-  if (!pending) return null;
+  // 2026-11-30 (zgłoszenie właściciela): „Zapisano na telefonie / Synchronizuj
+  // teraz" nie jest informacją dla klienta — zapis dociera do chmury sam, w tle
+  // (AutoSync: start, powrót sieci, wznowienie apki, timer). Pasek zostaje tylko
+  // dla stanu, którego automat nie naprawi i który wymaga decyzji usera.
+  if (!pending || !needsAttention) return null;
 
   const message = busy ? 'dash.sync.compact.syncing'
     : needsAttention ? 'dash.sync.compact.attention'

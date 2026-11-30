@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { UnitProvider } from '@/contexts/UnitContext';
@@ -122,6 +122,7 @@ const planFixture = vi.hoisted(() => ({
 }));
 
 import Dashboard from '@/pages/Dashboard';
+import { workoutDraftDb } from '@/lib/workout-draft-db';
 
 const todayParts = () => {
   const now = new Date();
@@ -182,11 +183,26 @@ beforeEach(() => {
   draftFixture.queue = [];
 });
 
+// 2026-11-30 (zgłoszenie właściciela): zwykłe „czeka na zapis" nie jest informacją
+// dla klienta — AutoSync donosi trening do chmury w tle. Pasek z „Synchronizuj
+// teraz" zostaje wyłącznie dla wpisu, którego automat nie naprawi (trwały błąd).
+const permanentQueueEntry = (sessionId = 's1') => ({
+  queueId: sessionId, userId: 'u1', sessionId, dayId: 'day-1', date: '2026-08-01',
+  sessionOrigin: 'remote', dirty: true, finalSyncPending: true, updatedAt: 1, enqueuedAt: 1,
+  retryCount: 2, lastError: 'permission-denied', lastErrorAt: 1, permanent: true,
+});
+const settle = async () => {
+  await waitFor(() => expect(vi.mocked(workoutDraftDb.listDrafts)).toHaveBeenCalled());
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+};
+
 describe('Bezpośrednia synchronizacja po zgłoszeniu z telefonu (2026-09-09)', () => {
-  it('draft zakończony lokalnie ma bezpośrednie ponowienie, bez centrum i kontynuacji', async () => {
+  it('draft zakończony lokalnie: bez paska synchronizacji, bez centrum i kontynuacji (zapis idzie w tle)', async () => {
     draftFixture.draft = { ...provisionalDraft('day-1'), completedLocally: true, finalSyncPending: true, finalizedAt: Date.now() };
     renderDashboard();
-    await screen.findByRole('button', { name: 'Synchronizuj teraz' });
+    await settle();
+    expect(screen.queryByTestId('dashboard-sync-banner')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Synchronizuj teraz' })).toBeNull();
     expect(screen.queryByText('Otwórz centrum synchronizacji')).toBeNull();
     expect(screen.queryByText('Kontynuuj trening')).toBeNull();
   });
@@ -207,8 +223,9 @@ describe('Bezpośrednia synchronizacja po zgłoszeniu z telefonu (2026-09-09)', 
   it('żywy draft zachowuje kontynuację niezależnie od synchronizacji', async () => {
     draftFixture.draft = provisionalDraft('day-1');
     renderDashboard();
-    await screen.findByRole('button', { name: 'Synchronizuj teraz' });
     await screen.findByRole('button', { name: 'Kontynuuj trening' });
+    await settle();
+    expect(screen.queryByTestId('dashboard-sync-banner')).toBeNull();
   });
 });
 
@@ -218,24 +235,27 @@ describe('Z174: jedna prawda o aktywnej sesji', () => {
     renderDashboard();
 
     await waitFor(() => expect(screen.getAllByText('Kontynuuj trening').length).toBeGreaterThan(0));
-    // Baner informacyjny zostaje (status), ale przycisk jest tylko na karcie dnia.
-    expect(await screen.findByText('Zapisano na telefonie')).toBeTruthy();
+    // Bez paska „Zapisano na telefonie" (2026-11-30); przycisk tylko na karcie dnia.
+    await settle();
+    expect(screen.queryByText('Zapisano na telefonie')).toBeNull();
     expect(screen.getAllByText('Kontynuuj trening')).toHaveLength(1);
     // 3 odhaczone robocze + 1 rozgrzewkowa → licznik pokazuje 3 (spójnie z ekranem treningu).
     expect(screen.getByText('Odhaczone serie: 3')).toBeTruthy();
   });
 
-  it('oczekującego zapisu nie można ukryć; kontynuacja pozostaje dostępna', async () => {
+  it('zapisu wymagającego decyzji nie można ukryć; kontynuacja pozostaje dostępna', async () => {
     draftFixture.draft = provisionalDraft('day-1');
+    draftFixture.queue = [permanentQueueEntry()];
     renderDashboard();
     await screen.findByRole('button', { name: 'Synchronizuj teraz' });
     expect(screen.queryByRole('button', { name: 'Ukryj komunikat o synchronizacji' })).toBeNull();
     expect(screen.getAllByText('Kontynuuj trening')).toHaveLength(1);
   });
 
-  it('stary zapis ukrycia banera nie ukrywa oczekującej synchronizacji', async () => {
+  it('stary zapis ukrycia banera nie ukrywa zapisu wymagającego decyzji', async () => {
     localStorage.setItem('fittracker_sync_notice_dismissed_v1', 's1:provisional:normal:0:empty');
     draftFixture.draft = provisionalDraft('day-1');
+    draftFixture.queue = [permanentQueueEntry()];
     renderDashboard();
     await screen.findByRole('button', { name: 'Synchronizuj teraz' });
     expect(screen.getByTestId('dashboard-sync-banner')).toBeInTheDocument();

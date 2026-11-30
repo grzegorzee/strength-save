@@ -5,8 +5,10 @@ import { workoutSyncQueue } from '@/lib/workout-sync-queue';
 import type { WorkoutSyncDeps } from '@/lib/workout-sync-engine';
 
 // Dashboard retry and reconnect use the same durable engine as WorkoutDay.
-// Keep the original draft grant, revision and writeId; never repair a conflict
-// by replacing its baseline. A stale owner cannot begin another adapter step.
+// Keep the original draft grant. 2026-11-30 (owner request: no sync prompts for
+// customers): a revision conflict is repaired by the engine itself — per-set
+// merge with the cloud copy, fresh baseline, new writeId (rebaseDraft). Nothing
+// is dropped on either side. A stale owner cannot begin another adapter step.
 export const useWorkoutSyncDeps = (uid: string) => {
   const owner = useRef(uid);
   owner.current = uid;
@@ -33,6 +35,7 @@ export const useWorkoutSyncDeps = (uid: string) => {
       markSynced: (ownerId, ...args) => { assertOwner(ownerId); return workoutDraftDb.markDraftSynced(ownerId, ...args); },
       setCloudBaseline: (ownerId, ...args) => { assertOwner(ownerId); return workoutDraftDb.setCloudBaseline(ownerId, ...args); },
       setPendingWrite: (ownerId, ...args) => { assertOwner(ownerId); return workoutDraftDb.setPendingWrite(ownerId, ...args); },
+      rebaseDraft: (ownerId, ...args) => { assertOwner(ownerId); return workoutDraftDb.rebaseDraftOnCloud(ownerId, ...args); },
       markHealthPending: (ownerId, ...args) => { assertOwner(ownerId); return workoutDraftDb.markHealthWritePending(ownerId, ...args); },
       clearDraftIfVersion: (ownerId, ...args) => { assertOwner(ownerId); return workoutDraftDb.clearActiveDraftIfVersion(ownerId, ...args); },
       queue: {
