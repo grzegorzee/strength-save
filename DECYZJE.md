@@ -11,6 +11,26 @@
 
 ## DECYZJE
 
+### 2026-11-30: CI na main znów zielone (było czerwone od 24.10)
+
+- Root cause: `ubuntu-latest` przeszedł na 26.04, a Playwright 1.59.1 nie ma tam
+  przeglądarek („does not support chromium on ubuntu26.04-x64"). Bieg padał na
+  `playwright install`, więc od 24.10 żaden test e2e w CI się nie wykonywał.
+  Wcześniejszy wpis o niestabilnym R8/R8b opisywał bieg lokalny, nie przyczynę CI.
+- Fix: zadanie `quality` przypięte do `ubuntu-24.04`. Aktualizacja Playwrighta
+  i powrót na `ubuntu-latest` to osobny tor (nowe silniki = przegląd e2e).
+- Po odblokowaniu wyszedł R4 (e2e-emulator): 3/3 czerwony w CI, lokalnie ok. 13%.
+  Nie regresja z 30.11: na `bdce3fed` pada tak samo (4/30, ta sama linia).
+  Przyczyna: test wychodził z ekranu, gdy dokument w chmurze miał już
+  `completed`, ale apka nie domknęła jeszcze zapisu; cleanup `WorkoutDay`
+  odtwarzał szkic jako „żywy" i po reloadzie auto-resume wracało na podsumowanie.
+  Test czeka teraz na podsumowanie treningu (24/24). Wyścig w produkcie jest
+  realny (dane bezpieczne, stan sam się czyści) i czeka w backlogu.
+- Lekcja: pierwsze porównanie 12/12 na starym kodzie sugerowało regresję; dopiero
+  30 powtórzeń pokazało ten sam odsetek. Przy flaku ok. 10% próba 12 to za mało.
+- CI zapisuje teraz zrzuty i kontekst błędu e2e jako artefakt przy czerwonym biegu.
+- Bieg 78ef96d3: quality, iOS smoke i Android debug zielone.
+
 ### 2026-11-30: zgłoszenia właściciela z telefonu: rozgrzewka w tonażu, rekord na cały ekran, synchronizacja bez komunikatów
 
 Trzy osobne tory (zasada 19), osobne commity, jedno wydanie web + functions + OTA.
