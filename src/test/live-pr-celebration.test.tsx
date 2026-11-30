@@ -32,6 +32,27 @@ describe('LivePRCelebration (B-T3: deadline ścienny 5,5 s)', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
+  // Zgłoszenie 2026-11-30 (IMG_3059): nad nakładką było widać pasek strony
+  // z przyciskiem „Metryki". Kontener ekranu ma `space-y-6`, które dokłada
+  // margin-top każdemu kolejnemu dziecku, także warstwie fixed. Warstwa ma
+  // leżeć bezpośrednio w <body>, poza odstępami kontenera.
+  it('pełny ekran: portal do body (poza space-y rodzica), bez marginesu, tap w tło zamyka', () => {
+    const onDone = vi.fn();
+    const { container } = render(
+      <div className="space-y-6">
+        <p>poprzednie dziecko</p>
+        <LivePRCelebration data={data} onDone={onDone} />
+      </div>,
+    );
+    const overlay = screen.getByTestId('live-pr-celebration');
+    expect(overlay.parentElement).toBe(document.body);
+    expect(container.contains(overlay)).toBe(false);
+    expect(overlay.className).toContain('fixed inset-0');
+    expect(overlay.className).toContain('!mt-0');
+    fireEvent.click(overlay);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('granica deadline: 5499 ms jeszcze widoczna, 5500 ms zamyka dokładnie raz', () => {
     vi.useFakeTimers();
     const onDone = vi.fn();

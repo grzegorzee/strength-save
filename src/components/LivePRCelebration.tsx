@@ -2,6 +2,7 @@
 // (zgłoszenie 2026-08-13: toast był za mały na taki moment). Overlay:
 // confetti, wielka liczba, tap lub 5,5 s (deadline ścienny) i wracasz do serii.
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Trophy, X } from 'lucide-react';
 import { ConfettiBurst } from '@/components/ConfettiBurst';
 import { useTranslation } from '@/contexts/LanguageContext';
@@ -64,13 +65,20 @@ export const LivePRCelebration = ({
 
   if (!data) return null;
 
-  return (
+  // Zgłoszenie 2026-11-30 (iPhone, zrzut IMG_3059): nad nakładką zostawał pasek
+  // strony z przyciskiem „Metryki". Root cause (odtworzone w symulatorze iOS:
+  // top = 24 px przy `fixed inset-0`): komponent był dzieckiem kontenera ekranu
+  // z `space-y-6`, a Tailwind daje wtedy KAŻDEMU kolejnemu dziecku
+  // `margin-top: 1.5rem` — także warstwie `position: fixed`, którą margines
+  // odsuwa od górnej krawędzi. Portal do <body> wyjmuje warstwę spod odstępów
+  // (i ewentualnego overflow/transform) strony; `!mt-0` to drugi bezpiecznik.
+  return createPortal(
     <div
       data-testid="live-pr-celebration"
       data-app-overlay
       data-state="open"
       onClick={onDone}
-      className="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-4 bg-background/90 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] !mt-0 flex flex-col items-center justify-center gap-4 bg-background/90 backdrop-blur-sm"
     >
       <button
         type="button"
@@ -95,6 +103,7 @@ export const LivePRCelebration = ({
         {data.value}
       </p>
       <p className="text-lg font-semibold tabular-nums text-fitness-success">({data.delta})</p>
-    </div>
+    </div>,
+    document.body,
   );
 };

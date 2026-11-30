@@ -121,7 +121,7 @@ export const WorkoutCompletionSequence = ({
   if (stage === 'celebration') {
     return (
       <div
-        className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-5 bg-background/95 backdrop-blur-sm"
+        className="fixed inset-0 z-[70] !mt-0 flex flex-col items-center justify-center gap-5 bg-background/95 backdrop-blur-sm"
         data-app-overlay
         data-state="open"
       >

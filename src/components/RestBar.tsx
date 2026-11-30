@@ -238,7 +238,7 @@ export const RestBar = ({ deadlineAt, totalSeconds, runId, exerciseLabel, nextSe
       {/* Widok pełnoekranowy — duże odliczanie + korekty -15/+15, gdy telefon leży obok. */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background/95 backdrop-blur-sm"
+          className="fixed inset-0 z-50 !mt-0 flex flex-col items-center justify-center gap-6 bg-background/95 backdrop-blur-sm"
           data-testid="rest-fullscreen"
           data-app-overlay
           data-state="open"
