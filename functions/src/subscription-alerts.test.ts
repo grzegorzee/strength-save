@@ -141,6 +141,9 @@ describe("buildSubscriptionAlert", () => {
     [{ type: "RENEWAL", product_id: "strengthsave_pro_monthly:monthly", store: "PLAY_STORE", price_in_purchased_currency: 19.99 }, "[Strength Save] Odnowienie: PRO miesięczny, 19,99 zł"],
     [{ type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE" }, "[Strength Save] Anulowanie: PRO roczny"],
     [{ type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE", period_type: "TRIAL" }, "[Strength Save] Anulowanie okresu próbnego: PRO roczny"],
+    // 2026-11-30: odrzucona karta przy końcu triala to nie rezygnacja klienta.
+    [{ type: "CANCELLATION", cancel_reason: "BILLING_ERROR", period_type: "TRIAL" }, "[Strength Save] Okres próbny bez zakupu, sklep odrzucił płatność: PRO roczny"],
+    [{ type: "CANCELLATION", cancel_reason: "BILLING_ERROR" }, "[Strength Save] Subskrypcja wstrzymana, sklep odrzucił płatność: PRO roczny"],
     [{ type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price_in_purchased_currency: -119.99 }, "[Strength Save] Zwrot pieniędzy: PRO roczny, -119,99 zł"],
     [{ type: "BILLING_ISSUE" }, "[Strength Save] Problem z płatnością: PRO roczny"],
     [{ type: "EXPIRATION" }, "[Strength Save] Subskrypcja wygasła: PRO roczny"],

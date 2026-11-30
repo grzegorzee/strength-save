@@ -179,6 +179,16 @@ const headline = (event: RcAlertEvent, kind: SubscriptionAlertKind, isFirstPaid:
     case "renewal":
       return withAmount(pl ? `Odnowienie: ${plan}` : `Renewal: ${plan}`);
     case "cancellation":
+      // 2026-11-30: BILLING_ERROR to nie rezygnacja klienta, tylko odrzucona
+      // płatność w sklepie (RevenueCat wysyła go w parze z BILLING_ISSUE).
+      // Tytuł „Anulowanie okresu próbnego" przy takim zdarzeniu właściciel
+      // odczytał 19.10 jako „klient chciał kupić i nie mógł".
+      if (event.cancel_reason === "BILLING_ERROR") {
+        if (event.period_type === "TRIAL") {
+          return pl ? `Okres próbny bez zakupu, sklep odrzucił płatność: ${plan}` : `Trial not converted, store declined the payment: ${plan}`;
+        }
+        return pl ? `Subskrypcja wstrzymana, sklep odrzucił płatność: ${plan}` : `Subscription paused, store declined the payment: ${plan}`;
+      }
       if (event.period_type === "TRIAL") return pl ? `Anulowanie okresu próbnego: ${plan}` : `Trial cancelled: ${plan}`;
       return pl ? `Anulowanie: ${plan}` : `Cancellation: ${plan}`;
     case "refund":
