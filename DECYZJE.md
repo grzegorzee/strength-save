@@ -11,6 +11,18 @@
 
 ## DECYZJE
 
+### 2026-11-30: OTA 1.0.3-ota.4 na production (iOS i Android)
+
+- Decyzja właściciela: promocja od razu, bez wcześniejszego testu na kanale
+  internal. Uzasadnienie właściciela: na aplikacjach natywnych nie ma klientów,
+  korzystają z nich tylko on i Asia; test zrobi sam na produkcji.
+- Promocja pakietu opublikowanego wcześniej na internal (ten sam sha256),
+  rollout 100%, odczyt kontrolny OK dla obu platform (sequence 4).
+- Zawartość: tonaż z rozgrzewką, nakładki pełnoekranowe, cicha synchronizacja
+  (wpis niżej). Rollback: `npm run live-update:publish -- --channel production --rollback --publish`.
+- Do zrobienia: `client_errors` po 1 h i 24 h (kody `live-update-*`,
+  `appVersion` z `-ota.4`).
+
 ### 2026-11-30: CI na main znów zielone (było czerwone od 24.10)
 
 - Root cause: `ubuntu-latest` przeszedł na 26.04, a Playwright 1.59.1 nie ma tam
