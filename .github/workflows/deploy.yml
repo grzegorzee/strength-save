@@ -107,6 +107,19 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: '1234567890'
           VITE_FIREBASE_APP_ID: '1:1234567890:web:e2e'
 
+      # 2026-11-30: czerwony e2e w CI nie zostawial zrzutu ani kontekstu bledu
+      # (tylko sciezki w logu), wiec fail nieodtwarzalny lokalnie byl zgadywaniem.
+      # Dane w zrzutach sa fikcyjne (mock / emulatory).
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures-${{ github.sha }}
+          path: |
+            tmp/playwright-results
+            tmp/playwright-emulator-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   ios-simulator-smoke:
     runs-on: macos-latest
     timeout-minutes: 30
