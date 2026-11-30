@@ -23,7 +23,7 @@ const workout = (overrides: Partial<WorkoutSession>): WorkoutSession => ({
 });
 
 describe('computeCompletionSummary', () => {
-  it('liczy tonaż i serie tylko z odhaczonych serii roboczych', () => {
+  it('tonaż z odhaczonych serii (z rozgrzewką), licznik tylko z serii roboczych', () => {
     const summary = computeCompletionSummary({
       exerciseSets: {
         'ex-1': [set(8, 100), set(10, 20, true, true), set(8, 100, false)],
@@ -33,7 +33,7 @@ describe('computeCompletionSummary', () => {
       sessionId: 's1',
       dayId: 'day-1',
     });
-    expect(summary.volumeKg).toBe(800);
+    expect(summary.volumeKg).toBe(1000);
     expect(summary.completedSets).toBe(1);
   });
 

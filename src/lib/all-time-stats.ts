@@ -3,8 +3,8 @@
 // Prośba usera: po tapnięciu w licznik treningów w nagłówku zobaczyć, ile czasu
 // spędził na siłowni i ile ton podniósł.
 //
-// REUŻYCIE, nie przepisywanie: tonaż z `calculateTonnage` (reguła Z106 — bez
-// rozgrzewki, tylko ukończone), czas z `workoutDurationSec` (fallback na znaczniki),
+// REUŻYCIE, nie przepisywanie: tonaż z `calculateTonnage` (reguła Z106 — tylko
+// ukończone serie, od 2026-11-30 łącznie z rozgrzewką), czas z `workoutDurationSec` (fallback na znaczniki),
 // streaki z `summary-utils`, PR z `buildHistoryRowMeta`. Dzięki temu ekran „Twoje
 // liczby" pokazuje DOKŁADNIE te same liczby co reszta apki.
 
@@ -67,7 +67,7 @@ export const buildAllTimeStats = (workouts: WorkoutSession[]): AllTimeStats => {
     // więc jeden uszkodzony rekord nie może wywrócić całej apki — crash 2026-07-20.
     for (const exercise of Array.isArray(workout.exercises) ? workout.exercises : []) {
       const sets = Array.isArray(exercise?.sets) ? exercise.sets : [];
-      // Ta sama reguła co tonaż: liczy się WYŁĄCZNIE ukończona seria robocza.
+      // Liczniki serii/powtórzeń: WYŁĄCZNIE ukończona seria robocza (tonaż liczy też rozgrzewkę).
       const working = sets.filter((s) => s?.completed && !s?.isWarmup);
       totalSets += working.length;
       totalReps += working.reduce((sum, s) => sum + (Number(s?.reps) || 0), 0);

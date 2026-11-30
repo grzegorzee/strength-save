@@ -23,10 +23,10 @@ const cell = (value: string | number | boolean | undefined): string => {
   return escapeCsvField(String(value));
 };
 
-/** Ta sama definicja co w mailu historii: serie robocze ukończone, waga × powtórzenia. */
+/** Ta sama definicja co w mailu historii: serie ukończone (z rozgrzewką), waga × powtórzenia. */
 const tonnageKg = (workout: WorkoutSession): number =>
   workout.exercises.reduce((sum, ex) => sum + ex.sets
-    .filter((s) => s.completed && !s.isWarmup)
+    .filter((s) => s.completed)
     .reduce((acc, s) => acc + s.weight * s.reps, 0), 0);
 
 /**

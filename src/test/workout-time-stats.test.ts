@@ -33,9 +33,9 @@ const resolver = {
 };
 
 describe('getDurationTrend (Z76)', () => {
-  it('grupuje po miesiącu, liczy średni czas i gęstość z tonażu bez rozgrzewek', () => {
+  it('grupuje po miesiącu, liczy średni czas i gęstość z tonażu (z rozgrzewką)', () => {
     const trend = getDurationTrend([
-      // 3600s = 60 min, tonaż 600 (rozgrzewka nie liczy się do tonażu)
+      // 3600s = 60 min, tonaż 800 (600 robocze + 200 odhaczonej rozgrzewki)
       session('a', '2026-06-05', {
         durationSec: 3600,
         sets: [
@@ -49,8 +49,8 @@ describe('getDurationTrend (Z76)', () => {
     expect(trend).toHaveLength(1);
     expect(trend[0].month).toBe('2026-06');
     expect(trend[0].avgMinutes).toBe(45);
-    // gęstość = suma tonażu / suma minut = 1200 / 90
-    expect(trend[0].densityKgPerMin).toBeCloseTo(13.3, 1);
+    // gęstość = suma tonażu / suma minut = 1400 / 90
+    expect(trend[0].densityKgPerMin).toBeCloseTo(15.6, 1);
   });
 
   it('pomija sesje bez durationSec i nieukończone', () => {

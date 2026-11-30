@@ -43,11 +43,18 @@ describe('calculateTonnage — typy serii (Z106, twarda zasada 4)', () => {
     expect(calculateTonnage(tw([{ reps: 0, weight: 24, completed: true, distanceM: 40, durationSec: 60 }]))).toBe(24);
   });
 
-  it('nieukończona/rozgrzewkowa nie wchodzi (regresja)', () => {
+  it('nieukończona nie wchodzi, także nieodhaczona rozgrzewka (regresja)', () => {
     expect(calculateTonnage(tw([
       { reps: 8, weight: 60, completed: false },
-      { reps: 10, weight: 20, completed: true, isWarmup: true },
+      { reps: 10, weight: 20, completed: false, isWarmup: true },
     ]))).toBe(0);
+  });
+
+  it('odhaczona rozgrzewka wchodzi do tonażu (decyzja właściciela 2026-11-30)', () => {
+    expect(calculateTonnage(tw([
+      { reps: 10, weight: 20, completed: true, isWarmup: true },
+      { reps: 5, weight: 100, completed: true },
+    ]))).toBe(700);
   });
 });
 
@@ -75,7 +82,7 @@ describe('getWeekBounds', () => {
 });
 
 describe('calculateTonnage', () => {
-  it('sums reps × weight for completed working sets', () => {
+  it('sums reps × weight for completed sets, warm-up included', () => {
     const workouts: WorkoutSession[] = [
       {
         id: 'w1', userId: 'test-user', dayId: 'day-1', date: '2026-01-01', completed: true,
@@ -83,7 +90,7 @@ describe('calculateTonnage', () => {
           {
             exerciseId: 'ex-1-1',
             sets: [
-              { reps: 5, weight: 20, completed: true, isWarmup: true }, // ignored
+              { reps: 5, weight: 20, completed: true, isWarmup: true }, // 100
               { reps: 8, weight: 40, completed: true },  // 320
               { reps: 8, weight: 40, completed: true },  // 320
               { reps: 6, weight: 40, completed: true },  // 240
@@ -92,7 +99,7 @@ describe('calculateTonnage', () => {
         ],
       },
     ];
-    expect(calculateTonnage(workouts)).toBe(880);
+    expect(calculateTonnage(workouts)).toBe(980);
   });
 
   it('ignores incomplete sets', () => {

@@ -199,9 +199,9 @@ export const hasAnyCompletedSet = (exerciseSets: Record<string, SetData[]>): boo
   )));
 
 /**
- * Z131: metryki nagłówka aktywnej sesji. Liczą się WYŁĄCZNIE ukończone serie
- * robocze — rozgrzewka nie jest pracą do raportowania. Tonaż w kg (kanonicznie),
- * konwersja jednostek dopiero w UI.
+ * Z131: metryki nagłówka aktywnej sesji. Licznik serii = WYŁĄCZNIE ukończone
+ * serie robocze. Tonaż (od 2026-11-30) obejmuje też ukończoną rozgrzewkę.
+ * Tonaż w kg (kanonicznie), konwersja jednostek dopiero w UI.
  */
 export const sessionStats = (
   exerciseSets: Record<string, SetData[]>,
@@ -209,8 +209,11 @@ export const sessionStats = (
   Object.values(exerciseSets)
     .flat()
     .reduce(
-      (acc, set) => (set.completed && !set.isWarmup
-        ? { volumeKg: acc.volumeKg + set.reps * set.weight, completedSets: acc.completedSets + 1 }
+      (acc, set) => (set.completed
+        ? {
+          volumeKg: acc.volumeKg + set.reps * set.weight,
+          completedSets: acc.completedSets + (set.isWarmup ? 0 : 1),
+        }
         : acc),
       { volumeKg: 0, completedSets: 0 },
     );

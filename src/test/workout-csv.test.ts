@@ -80,7 +80,7 @@ describe('buildWorkoutsCsv', () => {
     const lines = csv.slice(1).trimEnd().split('\r\n');
     expect(lines).toHaveLength(4); // nagłówek + 3 serie
     expect(lines[1]).toBe(
-      '2026-08-20,Czwartek,Góra B,Wyciskanie sztangi,1,warmup,40,10,true,8,3,4,lekki dyskomfort,Dobra energia,down,500,3617,2,,,',
+      '2026-08-20,Czwartek,Góra B,Wyciskanie sztangi,1,warmup,40,10,true,8,3,4,lekki dyskomfort,Dobra energia,down,900,3617,2,,,',
     );
     expect(lines[2]).toContain(',2,working,100,5,true,');
     expect(lines[3]).toContain(',3,working,100,5,false,');

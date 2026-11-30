@@ -59,7 +59,8 @@ export const useWorkoutAggregate = (userId: string): AllTimeAggregate | null => 
         setAggregate(next);
         // Stary schemaVersion ma inną definicję ukończonego treningu. Tak jak
         // brak dokumentu wymaga bezpiecznego, idempotentnego rebuildu v2.
-        if (next === null && !snapshot.metadata.fromCache) requestBackfill(userId);
+        // Stara reguła tonażu (bez rozgrzewki) też wymaga jednorazowego rebuildu.
+        if ((next === null || !next.tonnageCurrent) && !snapshot.metadata.fromCache) requestBackfill(userId);
       },
       () => setAggregate(null), // odczyt bez uprawnień/offline: fallback lokalny
     );

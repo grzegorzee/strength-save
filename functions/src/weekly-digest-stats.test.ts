@@ -24,10 +24,11 @@ const workout = (over: Partial<DigestWorkout> = {}): DigestWorkout => ({
 });
 
 describe("setTonnage (zgodność z metodą apki, Z160)", () => {
-  it("zwykła seria = reps x weight; rozgrzewka i nieukończone = 0", () => {
+  it("zwykła seria = reps x weight; odhaczona rozgrzewka też; nieukończone = 0", () => {
     expect(setTonnage({ reps: 8, weight: 80, completed: true })).toBe(640);
-    expect(setTonnage({ reps: 8, weight: 80, completed: true, isWarmup: true })).toBe(0);
+    expect(setTonnage({ reps: 8, weight: 80, completed: true, isWarmup: true })).toBe(640);
     expect(setTonnage({ reps: 8, weight: 80, completed: false })).toBe(0);
+    expect(setTonnage({ reps: 8, weight: 80, completed: false, isWarmup: true })).toBe(0);
   });
 
   it("seria czasowa/dystansowa z ciężarem wchodzi jako ciężar x 1", () => {
@@ -47,9 +48,10 @@ describe("computeWeekStats", () => {
     expect(stats.sessions).toBe(2);
     expect(stats.workingSets).toBe(4);
     expect(stats.reps).toBe(32);
-    expect(stats.tonnageKg).toBe(2560);
+    // 2 x (1280 robocze + 200 odhaczonej rozgrzewki); serie i powtórzenia bez rozgrzewki.
+    expect(stats.tonnageKg).toBe(2960);
     expect(stats.durationSec).toBe(3600 + 30 * 60);
-    expect(stats.topExercises[0]).toEqual({ name: "Wyciskanie sztangi na ławce płaskiej", tonnageKg: 2560 });
+    expect(stats.topExercises[0]).toEqual({ name: "Wyciskanie sztangi na ławce płaskiej", tonnageKg: 2960 });
   });
 
   it("guard: dokument bez exercises / z uszkodzonymi sets nie wywraca liczenia", () => {
@@ -62,7 +64,7 @@ describe("computeWeekStats", () => {
     const stats = computeWeekStats(broken);
 
     expect(stats.sessions).toBe(1);
-    expect(stats.tonnageKg).toBe(1280);
+    expect(stats.tonnageKg).toBe(1480);
   });
 
   it("odrzuca warmup-only i deduplikuje provisional→remote, ale nie dwa quick workouts", () => {
@@ -145,6 +147,6 @@ describe("compareWeeks", () => {
     const current = computeWeekStats([workout(), workout({ date: "2026-07-22" })]);
     const previous = computeWeekStats([workout({ date: "2026-07-15" })]);
 
-    expect(compareWeeks(current, previous)).toEqual({ sessionsDelta: 1, tonnageDeltaKg: 1280 });
+    expect(compareWeeks(current, previous)).toEqual({ sessionsDelta: 1, tonnageDeltaKg: 1480 });
   });
 });

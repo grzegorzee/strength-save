@@ -96,9 +96,9 @@ export const workoutSetTotals = (
 ): { completedSets: number; volumeKg: number } => {
   const completed = Object.values(exerciseSets)
     .flat()
-    .filter((set) => set.completed && !set.isWarmup);
+    .filter((set) => set.completed);
   return {
-    completedSets: completed.length,
+    completedSets: completed.filter((set) => !set.isWarmup).length,
     volumeKg: completed.reduce((total, set) => total + set.reps * set.weight, 0),
   };
 };

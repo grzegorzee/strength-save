@@ -46,8 +46,9 @@ test.describe('Twoje liczby (X17D Z139)', () => {
     await expect(stats.getByTestId('stat-workouts')).toContainText('2');
     // 2 x 3600 s = 2 h
     await expect(stats.getByTestId('stat-time')).toContainText('2 h');
-    // Tonaż BEZ rozgrzewki: 4 serie robocze x 100 kg x 5 = 2000 kg.
-    await expect(stats.getByTestId('stat-tonnage')).toContainText('2000');
+    // Tonaż Z odhaczoną rozgrzewką (reguła 2026-11-30): 4 serie robocze
+    // x 100 kg x 5 = 2000 kg + rozgrzewka 400 kg = 2400 kg.
+    await expect(stats.getByTestId('stat-tonnage')).toContainText('2400');
     // Serie robocze: 4 (rozgrzewki się nie liczą).
     await expect(stats).toContainText('Serie');
   });

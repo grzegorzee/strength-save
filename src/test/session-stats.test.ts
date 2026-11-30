@@ -7,20 +7,24 @@ import type { SetData } from '@/types';
 const set = (over: Partial<SetData> = {}): SetData => ({ reps: 0, weight: 0, completed: false, ...over });
 
 describe('sessionStats', () => {
-  it('liczy tonaż i serie tylko z ukończonych serii roboczych', () => {
+  it('tonaż z ukończonych serii (z rozgrzewką), licznik tylko z serii roboczych', () => {
     const stats = sessionStats({
       a: [set({ isWarmup: true, weight: 20, reps: 10, completed: true }), set({ weight: 60, reps: 8, completed: true })],
       b: [set({ weight: 50, reps: 10, completed: true }), set({ weight: 50, reps: 10 })],
     });
-    expect(stats.volumeKg).toBe(60 * 8 + 50 * 10);
+    expect(stats.volumeKg).toBe(20 * 10 + 60 * 8 + 50 * 10);
     expect(stats.completedSets).toBe(2);
   });
 
-  it('rozgrzewka nie wchodzi ani do tonażu, ani do licznika serii', () => {
+  it('odhaczona rozgrzewka wchodzi do tonażu, ale nie do licznika serii', () => {
     const stats = sessionStats({
-      a: [set({ isWarmup: true, weight: 40, reps: 5, completed: true })],
+      a: [
+        set({ isWarmup: true, weight: 40, reps: 5, completed: true }),
+        set({ isWarmup: true, weight: 50, reps: 5 }),
+      ],
     });
-    expect(stats.volumeKg).toBe(0);
+    // Nieodhaczona rozgrzewka (50×5) nie liczy się nigdzie.
+    expect(stats.volumeKg).toBe(200);
     expect(stats.completedSets).toBe(0);
   });
 

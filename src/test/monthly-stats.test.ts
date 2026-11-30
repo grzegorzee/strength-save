@@ -64,7 +64,7 @@ describe('aggregateMonthlyStats (Z92)', () => {
     const stats = aggregateMonthlyStats([w({ date: '2026-05-05' })], 12, now);
     expect(stats.map(s => s.monthKey)).toEqual(['2026-05']);
   });
-  it('tonaż liczony istniejącym helperem: ukończone serie bez rozgrzewkowych', () => {
+  it('tonaż liczony istniejącym helperem: ukończone serie łącznie z rozgrzewkowymi', () => {
     const stats = aggregateMonthlyStats([
       w({
         id: 'a',
@@ -87,7 +87,7 @@ describe('aggregateMonthlyStats (Z92)', () => {
         }],
       }),
     ], 12, now);
-    expect(stats.find(s => s.monthKey === '2026-07')!.totalTonnageKg).toBe(1000);
+    expect(stats.find(s => s.monthKey === '2026-07')!.totalTonnageKg).toBe(1500);
   });
 
   it('stosuje kanoniczny licznik: odrzuca completed bez serii roboczej i deduplikuje provisional→remote', () => {

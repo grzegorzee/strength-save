@@ -298,7 +298,7 @@ export function reduceCanonicalWorkoutEvents(events: CanonicalWorkoutEvent[]): R
   const completed = [...sets.values()].filter(event => event.set?.completed);
   const tonnageKg = completed.reduce((total, event) => {
     const set = event.set!;
-    if (set.tracking !== 'weight_reps' || set.isWarmup) return total;
+    if (set.tracking !== 'weight_reps') return total;
     return total + (set.reps ?? 0) * (set.weightKg ?? 0);
   }, 0);
 

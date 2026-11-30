@@ -23,7 +23,7 @@ export const getDurationTrend = (workouts: WorkoutSession[], months = 6): Durati
       bucket.sessions += 1;
       bucket.tonnage += w.exercises.reduce(
         (sum, ex) => sum + ex.sets.reduce(
-          (setSum, s) => setSum + (s.completed && !s.isWarmup ? s.reps * s.weight : 0), 0),
+          (setSum, s) => setSum + (s.completed ? s.reps * s.weight : 0), 0),
         0,
       );
       byMonth.set(month, bucket);

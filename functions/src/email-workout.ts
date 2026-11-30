@@ -227,9 +227,10 @@ const ratingLabel = (workout: EmailWorkout, lang: Lang): string | null => {
   return reasons ? `${base} (${reasons})` : base;
 };
 
+// 2026-11-30: ukończona rozgrzewka wchodzi do tonażu (parytet z klientem).
 const tonnageKg = (workout: EmailWorkout): number =>
   (workout.exercises ?? []).reduce((sum, ex) => sum + (ex.sets ?? [])
-    .filter((s) => s.completed && !s.isWarmup)
+    .filter((s) => s.completed)
     .reduce((acc, s) => acc + (s.weight ?? 0) * (s.reps ?? 0), 0), 0);
 
 const durationLabel = (sec: number | undefined, lang: Lang): string | null => {

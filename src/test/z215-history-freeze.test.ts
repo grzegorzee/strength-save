@@ -54,17 +54,18 @@ describe('Z215 — golden values na fixture 600 treningów', () => {
     expect(fixture[599].date).toBe('2024-12-10');
   });
 
-  it('tonaż all-time (bez rozgrzewki, tylko ukończone) — golden value', () => {
+  it('tonaż all-time (tylko ukończone, z rozgrzewką od 2026-11-30) — golden value', () => {
     const tonnage = calculateTonnage(fixture.filter(w => w.completed));
-    // 540 ukończonych x 2 serie robocze x (reps x weight); rozgrzewka wykluczona.
-    expect(tonnage).toBe(374400);
+    // 540 ukończonych x (2 serie robocze + odhaczona rozgrzewka) x (reps x weight);
+    // przed 2026-11-30 (bez rozgrzewki) było 374400.
+    expect(tonnage).toBe(482400);
   });
 
   it('buildAllTimeStats — golden values (licznik, serie, czas, ulubione, pierwsza data)', () => {
     const stats = buildAllTimeStats(fixture);
     expect(stats.workoutCount).toBe(540);
     expect(stats.totalSets).toBe(1080); // 2 robocze na trening
-    expect(stats.totalTonnageKg).toBe(374400);
+    expect(stats.totalTonnageKg).toBe(482400);
     expect(stats.workoutsWithDuration).toBe(540);
     expect(stats.totalDurationSec).toBe(540 * 3600);
     // Najstarszy wpis (i=599, 2024-12-10) jest nieukończony — pierwszy UKOŃCZONY to 2024-12-11.

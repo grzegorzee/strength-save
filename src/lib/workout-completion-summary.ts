@@ -3,9 +3,9 @@ import { parseSetCount } from '@/lib/exercise-utils';
 
 // Podsumowanie completion (Runna pakiet 1, spec A1): liczone DETERMINISTYCZNIE
 // z danych sesji i historii — bez AI, zero kosztów per trening. Wolumen liczony
-// tą samą formułą co licznik live sesji (sessionStats: reps * weight, tylko
-// odhaczone serie robocze), żeby liczba z paska treningu i z podsumowania
-// nigdy się nie rozjechały.
+// tą samą formułą co licznik live sesji (sessionStats: reps * weight, odhaczone
+// serie łącznie z rozgrzewką), żeby liczba z paska treningu i z podsumowania
+// nigdy się nie rozjechały. Licznik serii = tylko serie robocze.
 
 export interface CompletionSummary {
   volumeKg: number;
@@ -18,9 +18,9 @@ export interface CompletionSummary {
   prevDate: string | null;
 }
 
-const workingSetVolume = (sets: SetData[]): number =>
+const completedSetVolume = (sets: SetData[]): number =>
   sets
-    .filter((set) => set.completed && !set.isWarmup)
+    .filter((set) => set.completed)
     .reduce((sum, set) => sum + set.reps * set.weight, 0);
 
 const workingSetCount = (sets: SetData[]): number =>
@@ -40,7 +40,7 @@ export const computeCompletionSummary = (args: {
   const allSets = Object.entries(exerciseSets)
     .filter(([exerciseId]) => !skipped.has(exerciseId))
     .map(([, sets]) => sets);
-  const volumeKg = allSets.reduce((sum, sets) => sum + workingSetVolume(sets), 0);
+  const volumeKg = allSets.reduce((sum, sets) => sum + completedSetVolume(sets), 0);
   const completedSets = allSets.reduce((sum, sets) => sum + workingSetCount(sets), 0);
 
   const plannedSets = dayExercises
@@ -58,7 +58,7 @@ export const computeCompletionSummary = (args: {
       .sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
     : null;
   const prevVolume = previous
-    ? previous.exercises.reduce((sum, exercise) => sum + workingSetVolume(exercise.sets), 0)
+    ? previous.exercises.reduce((sum, exercise) => sum + completedSetVolume(exercise.sets), 0)
     : 0;
   const prevVolumeKg = prevVolume > 0 ? prevVolume : null;
   const volumeDeltaPct = prevVolumeKg !== null

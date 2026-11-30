@@ -2881,7 +2881,7 @@ const WorkoutDay = () => {
     const tonnageByExerciseId = new Map(summaryExercises.map((exercise) => {
       const sets = summaryExerciseSets[exercise.id] || [];
       const tonnageKg = sets
-        .filter((s) => s.completed && !s.isWarmup)
+        .filter((s) => s.completed)
         .reduce((sum, s) => sum + s.reps * s.weight, 0);
       return [exercise.id, tonnageKg] as const;
     }));
@@ -3156,7 +3156,7 @@ const WorkoutDay = () => {
               return { name: ex.name, sets: maxW > 0 ? `${completed.length}x ${fmt(maxW)}` : t('workout.setsCount', { n: completed.length }) };
             }),
             tonnage: Object.values(exerciseSets).reduce(
-              (t, sets) => t + sets.filter(s => s.completed && !s.isWarmup).reduce((s, set) => s + set.reps * set.weight, 0), 0
+              (t, sets) => t + sets.filter(s => s.completed).reduce((s, set) => s + set.reps * set.weight, 0), 0
             ),
             duration: sessionDurationSec != null ? fmtDuration(sessionDurationSec) : '',
             prs: sharePRLabels,

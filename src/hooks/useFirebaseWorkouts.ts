@@ -334,9 +334,9 @@ export const useFirebaseWorkoutActions = (
   // Z213: jedna implementacja selekcji (pełna lista i sonda 'latest' dają ten sam wynik).
   const getLatestMeasurement = useCallback(() => selectLatestMeasurement(measurements), [measurements]);
 
-  // X17D Z138.5 (dług): ta funkcja liczyła tonaż BEZ filtra isWarmup, więc
-  // Dashboard i Osiągnięcia pokazywały inną liczbę niż raport PDF i podsumowania —
-  // rozgrzewka zawyżała sumę. Jedno źródło prawdy: calculateTonnage (reguła Z106).
+  // X17D Z138.5 (dług): ta funkcja miała własną definicję tonażu, więc Dashboard
+  // i Osiągnięcia pokazywały inną liczbę niż raport PDF i podsumowania.
+  // Jedno źródło prawdy: calculateTonnage (reguła Z106; od 2026-11-30 z rozgrzewką).
   const getTotalWeight = useCallback(
     () => calculateTonnage(selectCompletedWorkouts(workouts)),
     [workouts],

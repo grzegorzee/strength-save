@@ -48,7 +48,7 @@ export interface WorkoutDocLike {
 export interface WorkoutContribution {
   /** data treningu (YYYY-MM-DD) */
   d: string;
-  /** tonaż kg (ukończone serie robocze, bez rozgrzewki — reguła Z106) */
+  /** tonaż kg (ukończone serie, od 2026-11-30 łącznie z rozgrzewką) */
   t: number;
   /** liczba ukończonych serii roboczych */
   s: number;
@@ -74,16 +74,21 @@ export interface WorkoutAggregate {
    *  Osobne pole zamiast bumpu schemaVersion: klient sprawdza schemaVersion === 2,
    *  więc bump odciąłby starsze buildy od agregatu. */
   bodyweightNormalization: number;
+  /** Wersja reguły tonażu: 1 = ukończona rozgrzewka wchodzi do tonażu (2026-11-30).
+   *  Brak pola = stara reguła => jednorazowy rebuild; klient bez znacznika liczy lokalnie. */
+  tonnageRule: number;
   contributions: Record<string, WorkoutContribution>;
   totals: WorkoutAggregateTotals;
 }
 
 export const WORKOUT_AGGREGATE_SCHEMA_VERSION = 2;
 export const BODYWEIGHT_NORMALIZATION_VERSION = 1;
+export const TONNAGE_RULE_VERSION = 1;
 
 export const emptyWorkoutAggregate = (): WorkoutAggregate => ({
   schemaVersion: WORKOUT_AGGREGATE_SCHEMA_VERSION,
   bodyweightNormalization: BODYWEIGHT_NORMALIZATION_VERSION,
+  tonnageRule: TONNAGE_RULE_VERSION,
   contributions: {},
   totals: {
     workoutCount: 0,
@@ -143,14 +148,16 @@ export const buildWorkoutContribution = (
     const exerciseSets = exercise.sets;
     const loaded = bodyWeightKg !== null && isBodyweightLoadedName(exercise.name);
     for (const set of exerciseSets) {
-      if (!set || !set.completed || set.isWarmup === true) continue;
+      if (!set || !set.completed) continue;
       const setReps = asFiniteNumber(set.reps);
       const rawWeight = asFiniteNumber(set.weight);
       if (setReps === null || rawWeight === null) continue;
       const setWeight = loaded ? normalizeBodyweightLoad(rawWeight, bodyWeightKg) : rawWeight;
+      // Rozgrzewka wchodzi do tonażu, ale nie do liczników serii/powtórzeń.
+      tonnage += setReps * setWeight;
+      if (set.isWarmup === true) continue;
       sets += 1;
       reps += setReps;
-      tonnage += setReps * setWeight;
     }
   }
   // Ten sam kontrakt co klient: completed bez wykonanej serii roboczej jest
@@ -202,11 +209,15 @@ const totalsFromContributions = (
 
 /** Brak dokumentu albo schemat sprzed v2 (inna definicja ukończonego treningu):
  * delta na starej mapie wkładów mieszałaby semantyki, więc pełny rebuild.
- * F6: brak znacznika normalizacji bodyweight_loaded = jednorazowy rebuild. */
+ * F6: brak znacznika normalizacji bodyweight_loaded = jednorazowy rebuild.
+ * 2026-11-30: brak znacznika reguły tonażu (rozgrzewka w tonażu) = jednorazowy rebuild. */
 export const needsAggregateRebuild = (existing: unknown): boolean => {
-  const doc = existing as { schemaVersion?: unknown; bodyweightNormalization?: unknown } | null | undefined;
+  const doc = existing as {
+    schemaVersion?: unknown; bodyweightNormalization?: unknown; tonnageRule?: unknown;
+  } | null | undefined;
   return doc?.schemaVersion !== WORKOUT_AGGREGATE_SCHEMA_VERSION
-    || doc?.bodyweightNormalization !== BODYWEIGHT_NORMALIZATION_VERSION;
+    || doc?.bodyweightNormalization !== BODYWEIGHT_NORMALIZATION_VERSION
+    || doc?.tonnageRule !== TONNAGE_RULE_VERSION;
 };
 
 /** Idempotentna zmiana: set/delete wkładu po workoutId + przeliczenie totals z mapy. */
@@ -224,6 +235,7 @@ export const applyWorkoutChange = (
   return {
     schemaVersion: WORKOUT_AGGREGATE_SCHEMA_VERSION,
     bodyweightNormalization: BODYWEIGHT_NORMALIZATION_VERSION,
+    tonnageRule: TONNAGE_RULE_VERSION,
     contributions,
     totals: totalsFromContributions(contributions),
   };
@@ -244,6 +256,7 @@ export const rebuildAggregateFromWorkouts = (
   return {
     schemaVersion: WORKOUT_AGGREGATE_SCHEMA_VERSION,
     bodyweightNormalization: BODYWEIGHT_NORMALIZATION_VERSION,
+    tonnageRule: TONNAGE_RULE_VERSION,
     contributions,
     totals: totalsFromContributions(contributions),
   };
@@ -349,6 +362,7 @@ const readAggregate = (
   return {
     schemaVersion: WORKOUT_AGGREGATE_SCHEMA_VERSION,
     bodyweightNormalization: BODYWEIGHT_NORMALIZATION_VERSION,
+    tonnageRule: TONNAGE_RULE_VERSION,
     contributions: data.contributions as Record<string, WorkoutContribution>,
     totals: totalsFromContributions(data.contributions as Record<string, WorkoutContribution>),
   };

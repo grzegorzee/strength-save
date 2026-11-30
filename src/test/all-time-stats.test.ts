@@ -59,8 +59,8 @@ describe('buildAllTimeStats (Z138.1)', () => {
     ];
     const s = buildAllTimeStats(workouts);
     expect(s.totalTonnageKg).toBe(calculateTonnage(workouts));
-    // Rozgrzewka (20×10) i seria nieodhaczona NIE wchodzą: zostaje 100×5.
-    expect(s.totalTonnageKg).toBe(500);
+    // Odhaczona rozgrzewka (20×10) wchodzi od 2026-11-30; seria nieodhaczona nie.
+    expect(s.totalTonnageKg).toBe(700);
   });
 
   it('czas liczy tylko sesje z pomiarem i osobno je zlicza (treningi sprzed M32 go nie mają)', () => {
@@ -128,22 +128,25 @@ describe('buildAllTimeStats (Z138.1)', () => {
 });
 
 // Z138.5: dług — dwie metody liczenia tonażu dawały różne liczby na Dashboardzie
-// i w raporcie PDF. Ten test utrwala, KTÓRA jest poprawna.
+// i w raporcie PDF. Ten test utrwala, KTÓRA jest poprawna. Od 2026-11-30 (decyzja
+// właściciela) poprawna jest ta Z rozgrzewką — ale nadal JEDNA w całej apce.
 describe('ujednolicenie tonażu (Z138.5)', () => {
-  const legacyGetTotalWeight = (workouts: WorkoutSession[]): number =>
+  const allCompletedSetsTonnage = (workouts: WorkoutSession[]): number =>
     workouts.reduce((total, w) => total + w.exercises.reduce((exTotal, ex) =>
       exTotal + ex.sets.reduce((setTotal, s) => setTotal + (s.completed ? s.reps * s.weight : 0), 0), 0), 0);
 
-  it('stara metoda zawyżała tonaż o rozgrzewkę — nowa jej nie liczy', () => {
+  it('odhaczona rozgrzewka wchodzi do tonażu (600 kg rozgrzewki + 500 kg robocze)', () => {
     const workouts = [
       withSets('w1', '2026-07-01', [
         set({ isWarmup: true, weight: 60, reps: 10, completed: true }),
         set({ weight: 100, reps: 5, completed: true }),
       ]),
     ];
-    // Dowód, że różnica jest realna, a nie teoretyczna: 600 kg rozgrzewki.
-    expect(legacyGetTotalWeight(workouts)).toBe(1100);
-    expect(buildAllTimeStats(workouts).totalTonnageKg).toBe(500);
+    expect(allCompletedSetsTonnage(workouts)).toBe(1100);
+    expect(buildAllTimeStats(workouts).totalTonnageKg).toBe(1100);
+    // Liczniki serii/powtórzeń nadal tylko z serii roboczych.
+    expect(buildAllTimeStats(workouts).totalSets).toBe(1);
+    expect(buildAllTimeStats(workouts).totalReps).toBe(5);
   });
 });
 

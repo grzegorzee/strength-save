@@ -40,6 +40,7 @@ import { doc } from 'firebase/firestore';
 
 const v2Doc = {
   schemaVersion: 2,
+  tonnageRule: 1,
   totals: {
     workoutCount: 86, totalTonnageKg: 1000, totalSets: 10, totalReps: 50,
     totalDurationSec: 0, workoutsWithDuration: 0, firstWorkoutDate: '2026-01-05',
@@ -79,7 +80,17 @@ describe('useWorkoutAggregate: schemat v2 i automatyczna odbudowa v1', () => {
     emit({ exists: true, data: v2Doc });
     expect(result.current?.totals.workoutCount).toBe(86);
     expect(result.current?.completedDates).toEqual(['2026-01-05']);
+    expect(result.current?.tonnageCurrent).toBe(true);
     expect(mocks.httpsCallable).not.toHaveBeenCalled();
+  });
+
+  it('v2 policzony starą regułą tonażu: liczniki zostają, tonaż nieaktualny + jednorazowy rebuild', () => {
+    const { tonnageRule: _omitted, ...oldRuleDoc } = v2Doc;
+    const { result } = renderHook(() => useWorkoutAggregate('u1'));
+    emit({ exists: true, data: oldRuleDoc });
+    expect(result.current?.totals.workoutCount).toBe(86);
+    expect(result.current?.tonnageCurrent).toBe(false);
+    expect(mocks.rebuild).toHaveBeenCalledTimes(1);
   });
 
   it('dokument v1 z serwera = fallback lokalny + jednorazowy rebuildWorkoutAggregate', () => {

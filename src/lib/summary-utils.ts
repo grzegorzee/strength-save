@@ -26,8 +26,11 @@ export const getMonthBounds = (date: Date = new Date()): { start: Date; end: Dat
 // Tonaż pojedynczej serii (Z106, reguła zapisana testem): zwykłe serie reps x weight;
 // czas/asysta NIE wchodzą (fałszowałyby trend sztangowy); ciężar+dystans+czas wchodzi
 // jako ciężar x 1 (reps=0, ale przenoszony ciężar jest realną pracą).
+// 2026-11-30 (decyzja właściciela): ukończona rozgrzewka WCHODZI do tonażu —
+// przeniesiony ciężar to praca. Liczniki serii roboczych, PR i progresja nadal
+// rozgrzewkę pomijają.
 const setTonnage = (set: WorkoutSession['exercises'][number]['sets'][number]): number => {
-  if (!set?.completed || set.isWarmup) return 0;
+  if (!set?.completed) return 0;
   const reps = Number(set.reps) || 0;
   const weight = Number(set.weight) || 0;
   if (reps > 0) return reps * weight;

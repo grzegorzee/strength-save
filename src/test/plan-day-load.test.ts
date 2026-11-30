@@ -44,10 +44,12 @@ describe('buildDayLoadMap', () => {
     expect(buildDayLoadMap([], '2026-08-17', '2026-08-23').size).toBe(0);
   });
 
-  it('trening z samą rozgrzewką ma tonaż 0 i nie tworzy pasków', () => {
+  it('odhaczona rozgrzewka wchodzi do tonażu dnia (reguła 2026-11-30)', () => {
     const warmupOnly = workout('2026-08-17', []);
     warmupOnly.exercises[0].sets = [{ reps: 10, weight: 40, completed: true, isWarmup: true }];
-    expect(buildDayLoadMap([warmupOnly], '2026-08-17', '2026-08-23').size).toBe(0);
+    const map = buildDayLoadMap([warmupOnly], '2026-08-17', '2026-08-23');
+    expect(map.get('2026-08-17')).toBe(100);
+    expect(map.size).toBe(1);
   });
 
   it('pomija treningi nieukończone i spoza zakresu tygodnia', () => {

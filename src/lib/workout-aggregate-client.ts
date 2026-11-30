@@ -6,6 +6,8 @@
 import { canonicalWorkoutSessionId } from '@/lib/workout-session';
 
 export const WORKOUT_AGGREGATE_SCHEMA_VERSION = 2;
+/** Parytet z functions/src/workout-aggregate.ts: 1 = rozgrzewka wchodzi do tonażu. */
+export const TONNAGE_RULE_VERSION = 1;
 
 export interface AllTimeAggregateTotals {
   workoutCount: number;
@@ -22,6 +24,9 @@ export interface AllTimeAggregate {
   /** Daty ukończonych treningów z mapy wkładów — streak liczony tą samą funkcją
    * co dotąd (`calculateStreakDetails`), ale z PEŁNEJ historii, nie z okna. */
   completedDates: string[];
+  /** false = dokument policzony starą regułą tonażu (bez rozgrzewki): liczniki
+   * są poprawne, ale tonaż trzeba policzyć lokalnie do czasu rebuildu. */
+  tonnageCurrent: boolean;
 }
 
 const isNonNegativeNumber = (value: unknown): value is number =>
@@ -73,5 +78,6 @@ export const sanitizeAggregate = (data: unknown): AllTimeAggregate | null => {
       if (typeof d === 'string' && d.length === 10) completedDates.push(d);
     }
   }
-  return { totals, completedDates };
+  const tonnageCurrent = (data as { tonnageRule?: unknown }).tonnageRule === TONNAGE_RULE_VERSION;
+  return { totals, completedDates, tonnageCurrent };
 };

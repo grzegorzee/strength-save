@@ -61,9 +61,10 @@ export const selectCompletedDigestWorkouts = (workouts: DigestWorkout[]): Digest
 };
 
 // Port setTonnage (src/lib/summary-utils.ts:29-36): zwykłe serie reps x weight;
-// serie czasowe/dystansowe z ciężarem wchodzą jako ciężar x 1; rozgrzewki nie liczą się.
+// serie czasowe/dystansowe z ciężarem wchodzą jako ciężar x 1. Od 2026-11-30
+// ukończona rozgrzewka wchodzi do tonażu (liczniki serii/powtórzeń nadal ją pomijają).
 export const setTonnage = (set: DigestSet | null | undefined): number => {
-  if (!set?.completed || set.isWarmup) return 0;
+  if (!set?.completed) return 0;
   const reps = Number(set.reps) || 0;
   const weight = Number(set.weight) || 0;
   if (reps > 0) return reps * weight;
@@ -108,10 +109,11 @@ export const computeWeekStats = (workouts: DigestWorkout[]): WeekStats => {
     workoutExercises(w).forEach((ex) => {
       let exTonnage = 0;
       exerciseSets(ex).forEach((set) => {
-        if (!set?.completed || set.isWarmup) return;
+        if (!set?.completed) return;
+        exTonnage += setTonnage(set);
+        if (set.isWarmup) return;
         workingSets += 1;
         reps += Number(set.reps) || 0;
-        exTonnage += setTonnage(set);
       });
       tonnageKg += exTonnage;
       if (exTonnage > 0) {

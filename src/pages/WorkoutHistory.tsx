@@ -294,7 +294,7 @@ const WorkoutHistory = () => {
   // z załadowanej przefiltrowanej listy. Nigdy dane zmyślone.
   const summaryTonnageKg = useMemo(() => {
     if (filtersActive) return calculateTonnage(filteredWorkouts);
-    if (aggregate) return aggregate.totals.totalTonnageKg;
+    if (aggregate?.tonnageCurrent) return aggregate.totals.totalTonnageKg;
     // Fallback bez agregatu = ta sama semantyka co backend (ukończone treningi
     // z serią roboczą, para provisional→remote raz), nie zawartość okna.
     return calculateTonnage(selectCompletedWorkouts(filteredWorkouts));

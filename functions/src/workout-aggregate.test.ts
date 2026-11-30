@@ -48,7 +48,7 @@ const buildFixture = (): WorkoutDocLike[] => {
 };
 
 describe("Z217 — buildWorkoutContribution", () => {
-  it("liczy tonaż z ukończonych serii roboczych, bez rozgrzewki", () => {
+  it("tonaż z ukończonych serii (z rozgrzewką), serie i powtórzenia tylko robocze", () => {
     const c = buildWorkoutContribution({
       id: "w-1", userId: "u", dayId: "day-1", date: "2026-08-01", completed: true, durationSec: 1800,
       exercises: [{
@@ -56,11 +56,11 @@ describe("Z217 — buildWorkoutContribution", () => {
         sets: [
           { reps: 5, weight: 100, completed: true },
           { reps: 5, weight: 100, completed: false }, // nieukończona — poza tonażem
-          { reps: 10, weight: 40, completed: true, isWarmup: true }, // rozgrzewka — poza
+          { reps: 10, weight: 40, completed: true, isWarmup: true }, // rozgrzewka — w tonażu, poza licznikami
         ],
       }],
     });
-    expect(c).toEqual({ d: "2026-08-01", t: 500, s: 1, r: 5, dur: 1800 });
+    expect(c).toEqual({ d: "2026-08-01", t: 900, s: 1, r: 5, dur: 1800 });
   });
 
   it("nieukończony trening nie wnosi wkładu", () => {
@@ -117,7 +117,7 @@ describe("Z217 — rebuildAggregateFromWorkouts (równoważność z golden Z215)
   it("fixture 600 daje dokładnie golden values", () => {
     const agg = rebuildAggregateFromWorkouts(buildFixture());
     expect(agg.totals.workoutCount).toBe(540);
-    expect(agg.totals.totalTonnageKg).toBe(374400);
+    expect(agg.totals.totalTonnageKg).toBe(482400);
     expect(agg.totals.totalSets).toBe(1080);
     expect(agg.totals.totalReps).toBe(6480);
     expect(agg.totals.totalDurationSec).toBe(540 * 3600);
@@ -229,7 +229,9 @@ describe("v2 — migracja agregatu v1 bez ręcznej mutacji produkcji", () => {
     // F6: v2 bez znacznika normalizacji bodyweight_loaded = jednorazowy rebuild
     // (legacy masa ciała z podciągania wypada z tonażu); ze znacznikiem = delta.
     expect(needsAggregateRebuild({ schemaVersion: 2, contributions: {}, totals: {} })).toBe(true);
-    expect(needsAggregateRebuild({ schemaVersion: 2, bodyweightNormalization: 1, contributions: {}, totals: {} })).toBe(false);
+    // 2026-11-30: brak znacznika reguły tonażu (rozgrzewka w tonażu) = jednorazowy rebuild.
+    expect(needsAggregateRebuild({ schemaVersion: 2, bodyweightNormalization: 1, contributions: {}, totals: {} })).toBe(true);
+    expect(needsAggregateRebuild({ schemaVersion: 2, bodyweightNormalization: 1, tonnageRule: 1, contributions: {}, totals: {} })).toBe(false);
   });
 
   it("delta pary provisional→remote nie podwaja licznika ani tonażu", () => {

@@ -16,7 +16,8 @@ import { buildWorkoutContribution } from '../../functions/src/workout-aggregate'
 
 // B-T1: JEDNA fixture kontraktowa dla wszystkich konsumentów metryk.
 // warmup 40×10 done + working 100×5 done + working 120×5 incomplete
-// => tonaż 500 kg, 1 seria robocza, max 100 kg, zero PR z rozgrzewki.
+// => tonaż 900 kg (od 2026-11-30 z odhaczoną rozgrzewką: 400 + 500),
+//    1 seria robocza, max 100 kg, zero PR z rozgrzewki.
 const FIXTURE_SETS = [
   { reps: 10, weight: 40, completed: true, isWarmup: true },
   { reps: 5, weight: 100, completed: true },
@@ -58,8 +59,8 @@ const warmupOnlyWorkout = (id: string, date: string): WorkoutSession => ({
 });
 
 describe('B-T1: kontrakt serii roboczych — jedna fixture, wszyscy konsumenci', () => {
-  it('kanoniczny tonaż: 500 kg (bez rozgrzewki i serii nieukończonej)', () => {
-    expect(calculateTonnage([fixtureWorkout()])).toBe(500);
+  it('kanoniczny tonaż: 900 kg (z odhaczoną rozgrzewką, bez serii nieukończonej)', () => {
+    expect(calculateTonnage([fixtureWorkout()])).toBe(900);
   });
 
   it('liczba serii roboczych treningu: 1; warmup-only ma 0 i nie jest treningiem roboczym', () => {
@@ -80,19 +81,19 @@ describe('B-T1: kontrakt serii roboczych — jedna fixture, wszyscy konsumenci',
     expect(warmupBest.maxWeight).toBe(0);
   });
 
-  it('all-time stats: 1 seria, 500 kg, 5 powtórzeń', () => {
+  it('all-time stats: 1 seria, 900 kg, 5 powtórzeń', () => {
     const stats = buildAllTimeStats([fixtureWorkout()]);
     expect(stats.totalSets).toBe(1);
     expect(stats.totalReps).toBe(5);
-    expect(stats.totalTonnageKg).toBe(500);
+    expect(stats.totalTonnageKg).toBe(900);
   });
 
-  it('tonaż miesięczny (Postępy): 500 kg, drafty i rozgrzewki nie wliczają się', () => {
+  it('tonaż miesięczny (Postępy): 900 kg z rozgrzewką, drafty nie wliczają się', () => {
     const ref = new Date(2026, 7, 15);
     const draft = fixtureWorkout({ id: 'w-draft', date: '2026-08-11', completed: false });
     const rows = getMonthlyTonnage([fixtureWorkout(), draft], 1, ref);
     expect(rows).toHaveLength(1);
-    expect(rows[0].tonnage).toBe(500);
+    expect(rows[0].tonnage).toBe(900);
   });
 
   it('rekordy ćwiczeń (Postępy): max 100 kg, bez rozgrzewek i bez draftów', () => {
@@ -149,9 +150,9 @@ describe('B-T1: kontrakt serii roboczych — jedna fixture, wszyscy konsumenci',
     expect(warmupOnly.sessionsDone).toBe(0);
   });
 
-  it('backend aggregate: wkład treningu = 1 seria, 500 kg', () => {
+  it('backend aggregate: wkład treningu = 1 seria, 900 kg (parytet z klientem)', () => {
     const contribution = buildWorkoutContribution(fixtureWorkout() as never);
-    expect(contribution?.t).toBe(500);
+    expect(contribution?.t).toBe(900);
     expect(contribution?.s).toBe(1);
     expect(contribution?.r).toBe(5);
   });

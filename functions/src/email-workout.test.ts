@@ -77,7 +77,8 @@ describe("buildWorkoutEmailHtml", () => {
     expect(html).toContain("lekki dyskomfort");
     expect(html).toContain("Dobra energia");
     expect(html).toContain("Ciężko (za ciężko)");
-    expect(html).toContain("0.5 t");
+    // 100×5 robocza + 40×10 odhaczonej rozgrzewki (reguła 2026-11-30) = 900 kg.
+    expect(html).toContain("0.9 t");
     expect(html).toContain("1 h 0 min");
   });
 
@@ -510,7 +511,7 @@ describe("szablon marki (G-T3)", () => {
     expect(html).toContain("18.08.2026");
     expect(html).toContain("20.08.2026");
     expect(html).toContain("(2)");
-    expect(html).toContain("1.0 t");
+    expect(html).toContain("1.8 t");
     expect(html).toContain("2 h 1 min");
   });
 });
@@ -673,15 +674,15 @@ describe("WP-I: jednostki maila wg preferences.unit", () => {
     const html = sentHtml(d);
     expect(html).toContain("220.5 lb × 5"); // 100 kg
     expect(html).not.toContain("100 kg × 5");
-    expect(html).toContain("1.1 k lb"); // tonaż 500 kg
-    expect(html).not.toContain("0.5 t");
+    expect(html).toContain("2.0 k lb"); // tonaż 900 kg
+    expect(html).not.toContain("0.9 t");
   });
 
   it("unit=kg (i brak pola): kg jak dotąd", async () => {
     const d = deps({ getUserContext: vi.fn(async () => ({ unit: "kg" })) });
     expect(await runEmailWorkout(d, { ...params })).toEqual({ ok: true });
     expect(sentHtml(d)).toContain("100 kg × 5");
-    expect(sentHtml(d)).toContain("0.5 t");
+    expect(sentHtml(d)).toContain("0.9 t");
   });
 
   it("buildWorkoutEmailHtml: PR-y też w lb przy unit=lbs", () => {
@@ -702,8 +703,8 @@ describe("WP-I: jednostki maila wg preferences.unit", () => {
     });
     expect(await runEmailHistory(d, { uid: "u1", to: "trener@example.com", today: "2026-08-20" })).toEqual({ ok: true });
     const html = sentHtml(d);
-    expect(html).toContain("2.2 k lb"); // suma tonażu 1000 kg
-    expect(html).not.toContain("1.0 t");
+    expect(html).toContain("4.0 k lb"); // suma tonażu 1800 kg
+    expect(html).not.toContain("1.8 t");
   });
 });
 

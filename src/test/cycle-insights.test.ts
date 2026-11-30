@@ -91,9 +91,9 @@ describe('cycle-insights', () => {
     expect(stats.averageWorkoutsPerWeek).toBe(1);
   });
 
-  it('totalTonnage pomija serie rozgrzewkowe (spójność z summary-utils i PR-ami)', () => {
-    // Regresja #3: tonaż cyklu zawyżony o rozgrzewki. PR-y (set.isWarmup) je pomijają,
-    // summary-utils.calculateTonnage też — cycle-insights musi być spójny.
+  it('totalTonnage wlicza odhaczone serie rozgrzewkowe (spójność z summary-utils)', () => {
+    // Od 2026-11-30 rozgrzewka wchodzi do tonażu wszędzie (calculateTonnage) —
+    // cycle-insights musi być spójny. PR-y (set.isWarmup) nadal ją pomijają.
     const ws: WorkoutSession[] = [
       {
         id: 'w-warm', userId: 'user-1', dayId: 'day-1', date: '2026-03-31', completed: true,
@@ -102,7 +102,7 @@ describe('cycle-insights', () => {
           {
             exerciseId: 'ex-1',
             sets: [
-              { reps: 10, weight: 100, completed: true, isWarmup: true }, // 1000 kg rozgrzewka → NIE liczone
+              { reps: 10, weight: 100, completed: true, isWarmup: true }, // 1000 kg rozgrzewka → liczone
               { reps: 6, weight: 60, completed: true },                    // 360 kg robocza → liczone
             ],
           },
@@ -110,7 +110,7 @@ describe('cycle-insights', () => {
       },
     ];
     const stats = computeCycleStats(ws, planDays, '2026-03-30', '2026-04-13', 2, 'cycle-current');
-    expect(stats.totalTonnage).toBe(360);
+    expect(stats.totalTonnage).toBe(1360);
   });
 
   it('kanonicznie odrzuca completed bez serii roboczej i deduplikuje provisional→remote', () => {
