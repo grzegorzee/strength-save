@@ -84,6 +84,12 @@ test('R4: podciąganie MC i MC +10 kg → sync → Historia MC → PR za docią�
   const top = String(range![3] ?? range![2]);
   for (let set = 1; set <= setCount; set += 1) await doSet(page, set, top, null);
   await finish(page);
+  // 2026-11-30: czekamy na podsumowanie treningu, czyli aż apka domknie zapis po
+  // swojej stronie. Sam dokument w chmurze (poll niżej) pojawia się wcześniej;
+  // wyjście z ekranu w tym oknie odtwarzało szkic jako „żywy" i po reloadzie
+  // auto-resume wracało na podsumowanie zamiast na Dashboard (fail 4/30 lokalnie,
+  // 3/3 w CI, także na kodzie sprzed zmian). Sam wyścig w produkcie: PLAN.md.
+  await expect(page.getByRole('button', { name: 'Wróć do dashboardu' })).toBeVisible({ timeout: 20_000 });
   const s1 = `workouts/workout-${user.uid}-${day1.id}-${today}`;
   await expect.poll(() => pullSets(s1), { timeout: 20_000 })
     .toEqual(Array.from({ length: setCount }, () => [0, Number(top)]));
