@@ -11,6 +11,95 @@
 
 ## DECYZJE
 
+### 2026-11-30: zgłoszenia właściciela z telefonu: rozgrzewka w tonażu, rekord na cały ekran, synchronizacja bez komunikatów
+
+Trzy osobne tory (zasada 19), osobne commity, jedno wydanie web + functions + OTA.
+
+**1. Tonaż liczy odhaczoną rozgrzewkę (zmiana reguły, decyzja właściciela).**
+- Zastępuje regułę „bez rozgrzewki" z Z106 / Z138.5 i poprawki tonażu cyklu:
+  przeniesiony ciężar to praca. Nadal jedna definicja w całej apce.
+- Zmienione: `calculateTonnage` (Dashboard, Historia, Postępy, cykle, PDF,
+  „Twoje liczby", pasek obciążenia dnia), nagłówek i podsumowanie sesji, karta
+  udostępniania, tonaż cyklu, gęstość treningu, CSV, protokół zegarka; backend:
+  mail z treningiem, digest tygodniowy, agregat all-time.
+- BEZ zmian: licznik serii roboczych, powtórzenia, rekordy, progresja, streak,
+  ukończenie planu (rozgrzewka nadal się tam nie liczy). Zegarek Garmin liczył
+  rozgrzewkę już wcześniej.
+- Agregat all-time: znacznik `tonnageRule: 1`; dokument bez znacznika =
+  jednorazowy rebuild (ten sam mechanizm co `bodyweightNormalization`). Klient
+  do czasu rebuildu bierze liczniki z agregatu, a tonaż liczy lokalnie, więc
+  nie pokaże dwóch różnych liczb. Kolejność wydania: functions, potem klient.
+- Skutek dla użytkowników: tonaż rośnie wstecznie (historia liczona na bieżąco).
+- Świadomie poza zakresem: „Objętość" w karcie RZA, wykres progresji ćwiczenia,
+  próg interferencji nóg (to miary pracy roboczej, nie „tonaż").
+
+**2. Nakładka „Nowy rekord" nie zakrywała góry ekranu (zrzut z iPhone'a).**
+- Objaw: nad nakładką pasek strony z przyciskiem „Metryki", ok. 25 pt.
+- Root cause (odtworzone w symulatorze iOS 26.5, w natywnym WKWebView): stary
+  komponent miał `top = 24 px` przy `fixed inset-0`, a punkt przy górnej krawędzi
+  trafiał w wiersz serii pod spodem. Kontener ekranu treningu ma `space-y-6`,
+  czyli Tailwind dokłada `margin-top: 1.5rem` KAŻDEMU kolejnemu dziecku, także
+  warstwie `position: fixed`. Pierwsza hipoteza (przesunięcie po schowaniu
+  klawiatury) okazała się błędna: `visualViewport.offsetTop` = 0, sondy `fixed`
+  w `<body>` i `<main>` siedzą w 0.
+- Fix: rekord renderowany portalem do `<body>` + `!mt-0`. Ta sama przyczyna
+  w trzech sąsiednich warstwach tego ekranu (pełnoekranowa przerwa: zmierzone
+  `top = 24 px`; sekwencja zakończenia; kamień milowy): dostały `!mt-0`.
+- Test: jednostkowy (portal poza rodzicem ze `space-y-6`) + e2e
+  `live-pr-overlay.spec.ts` w Chromium i WebKit (393x852, 320x568: ramka = ekran,
+  trafienia punktów, tap przy górnej krawędzi zamyka, przerwa od y = 0).
+- Weryfikacja natywna (serwer demo, dane fikcyjne): symulator iOS 26.5 i emulator
+  Androida API 35, rekord po wpisaniu ciężaru z klawiatury ekranowej i pełnoekranowa
+  przerwa: `top = 0`, dół = wysokość ekranu, zrzuty obejrzane.
+- Czego to NIE dowodzi: zachowania na fizycznym iPhonie właściciela.
+- Uwaga z weryfikacji: w harnessie demo ekran „Dzisiaj" w powłoce natywnej zostaje
+  pod ekranem startowym; tak samo na kodzie sprzed zmian (porównane), więc to
+  cecha harnessu, nie regresja. Do osobnego sprawdzenia.
+
+**3. Synchronizacja: koniec komunikatów „zakończony lokalnie / Synchronizuj teraz /
+nowsza wersja w chmurze".**
+- Objaw: zakończony trening wisiał jako „czeka na zapis", ręczna synchronizacja
+  dawała toast „Brak synchronizacji" i baner konfliktu wersji, bez wyjścia.
+- Root cause (kod, cztery warstwy):
+  1. AutoSync odkładał wpis z konfliktem „do ręcznego rozwiązania dialogiem
+     w treningu", a dialogu nie ma od Z87, więc nikt go już nie ponawiał.
+  2. Konflikt umiał scalać tylko otwarty ekran treningu, z limitem 2 prób
+     zerowanym wyłącznie sukcesem; gdy szkic był wczytany z kolejki, scalanie
+     wychodziło bez działania.
+  3. `WORKOUT_WRITE_ID_REUSED` (final z writeId checkpointu, którego ACK zginął
+     przy zgaszonym ekranie) był klasyfikowany jako „nieznany błąd" i ponawiany
+     z tym samym identyfikatorem w nieskończoność.
+  4. UI pokazywał każdy z tych stanów klientowi, choć nie miał on nic do zrobienia.
+- Fix: konflikt rozwiązuje silnik syncu (`workout-sync-engine.ts`): odczyt
+  z serwera, scalenie per seria tą samą regułą co Z228 (`rebaseDraftOnCloud`,
+  atomowo w magazynie szkiców: nowsza seria wygrywa, nadwyżka z obu stron
+  zostaje), świeża rewizja, nowy writeId, ponowienie; do 2 rund na bieg. Final
+  zawsze, checkpoint tylko poza otwartym ekranem treningu (tam scala WorkoutDay,
+  bo musi odświeżyć swój stan). AutoSync przestał parkować konflikty.
+- UI: baner w treningu i pasek na Dashboardzie tylko dla błędu TRWAŁEGO
+  (uprawnienia, brak dokumentu, zły payload), z nową treścią bez „Firebase"
+  i z wyjściem (ponów / usuń, zasada 6). Brak sieci, timeout i konflikt: cisza,
+  zapis domyka się w tle (start, sieć, wznowienie apki, timer 45 s).
+- Niezmienniki pod testem: nieudany bieg niczego nie kasuje; stary przepływ bez
+  konfliktu robi jeden zapis; adapter bez `rebaseDraft` zachowuje się jak dotąd.
+- Testy sekwencji (udawany serwer z regułą CAS backendu): zgubiony ACK
+  checkpointu → „Zakończ"; final z writeId checkpointu; seria z drugiego
+  urządzenia; limit rund; Dashboard: zaparkowany konflikt znika po ponowieniu.
+- Zostawione: sygnał „Trening zapisany w chmurze" po odroczonym zapisie (X38).
+- Znane źródła konfliktów nienaprawione w tym torze: PLAN.md, sekcja 2026-11-30.
+
+**4. Alert właściciela o subskrypcji.** `CANCELLATION` z `BILLING_ERROR` miał tytuł
+„Anulowanie okresu próbnego" i 19.10 został odczytany jako „klient nie mógł
+kupić". Teraz: „Okres próbny bez zakupu, sklep odrzucił płatność".
+
+**Zakupy, diagnoza (bez zmian w kliencie: paywall wymaga builda i recenzji).**
+Kod nie blokuje zakupu. Dwa powiadomienia z 19.10 to jedno zdarzenie sklepu:
+odrzucona płatność przy końcu triala. Luki w ścieżce zakupu w PLAN.md.
+
+**Bramki (na końcowym kodzie):** typecheck, lint (0 błędów), 4882 testy apki,
+964 testy functions, e2e mock w Chromium 434/434, build + budżet paczki + smoke
+dist zielone, symulator iOS + emulator Androida jak wyżej.
+
 ### 2026-10-24: animacje do planu „Plecy i Pośladki” (5 klipów v2, web + OTA 1.0.3-ota.3)
 
 - Brakowało 5 z 18: odwodziciele, wykroki bułgarskie, ściąganie linki (v1 zdjęte
