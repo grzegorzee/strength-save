@@ -192,6 +192,127 @@ describe('kontroler OTA (sekwencje)', () => {
     expect(plugin.current).toBeNull();
   });
 
+  // 2026-12-02: ręczne „Sprawdź aktualizacje" w Profilu. Sekwencje usera, nie
+  // pojedyncze wywołania: sprawdzenie → pobranie → jawna instalacja.
+  describe('ręczne sprawdzenie z Profilu', () => {
+    it('nowy pakiet: pobrany i ustawiony jako następny, BEZ przeładowania; dopiero „Zainstaluj" przeładowuje', async () => {
+      const { controller, plugin } = setup({ manifest: await manifestFor('1.0.1-ota.2', 1) });
+      await controller.signalReady();
+      controller.setUser({ uid: 'u1', isAdmin: false });
+
+      expect(await controller.checkForUpdate()).toEqual({ status: 'ready', bundleId: '1.0.1-ota.2' });
+      expect(plugin.calls).toEqual(['ready', 'download:1.0.1-ota.2', 'setNext:1.0.1-ota.2']);
+      expect(plugin.current).toBeNull();
+
+      expect(await controller.applyUpdate()).toBe('reloading');
+      expect(plugin.current).toBe('1.0.1-ota.2');
+      // Po instalacji kolejne sprawdzenie nic nie pobiera i nie proponuje przeładowania.
+      expect(await controller.checkForUpdate()).toEqual({ status: 'up-to-date' });
+      expect(await controller.applyUpdate()).toBe('none');
+      expect(plugin.calls.filter((call) => call === 'reload')).toHaveLength(1);
+    });
+
+    it('omija 30-minutowy cache manifestu: pakiet opublikowany chwilę po starcie jest widoczny od razu', async () => {
+      const { controller, plugin, state, deps } = setup({ manifest: await manifestFor('1.0.1-ota.2', 1) });
+      plugin.current = '1.0.1-ota.2';
+      plugin.next = '1.0.1-ota.2';
+      plugin.downloaded = ['1.0.1-ota.2'];
+      await controller.signalReady();
+      controller.setUser({ uid: 'u1', isAdmin: false });
+      await controller.evaluate('startup');
+      state.manifest = await manifestFor('1.0.1-ota.3', 2);
+
+      // Bieg automatyczny w oknie cache nadal widzi stary manifest (bez zmian w zachowaniu).
+      expect((await controller.evaluate('resume')).decision?.reason).toBe('target-ready');
+      expect(await controller.checkForUpdate()).toEqual({ status: 'ready', bundleId: '1.0.1-ota.3' });
+      expect(deps.fetchJson).toHaveBeenCalledTimes(2);
+      expect(plugin.next).toBe('1.0.1-ota.3');
+    });
+
+    it('trwa trening: pakiet pobrany, ale ani sprawdzenie, ani „Zainstaluj" nie przeładują apki', async () => {
+      const now = 1_000_000_000;
+      const liveDraft = { completedLocally: false, finalSyncPending: false, updatedAt: now - 60_000, startedAt: now - 600_000 };
+      const { controller, plugin, state } = setup({ manifest: await manifestFor('1.0.1-ota.2', 1), drafts: [liveDraft] });
+      await controller.signalReady();
+      controller.setUser({ uid: 'u1', isAdmin: false });
+
+      expect(await controller.checkForUpdate()).toEqual({ status: 'training', bundleId: '1.0.1-ota.2' });
+      expect(plugin.downloaded).toContain('1.0.1-ota.2');
+      expect(plugin.next).toBeNull();
+      expect(await controller.applyUpdate()).toBe('training');
+      expect(plugin.calls).not.toContain('reload');
+
+      // Trening zaczęty PO sprawdzeniu (pakiet już „następny"): instalacja nadal odmawia.
+      state.drafts = [];
+      expect(await controller.checkForUpdate()).toEqual({ status: 'ready', bundleId: '1.0.1-ota.2' });
+      state.drafts = [liveDraft];
+      expect(await controller.applyUpdate()).toBe('training');
+      expect(plugin.calls).not.toContain('reload');
+      expect(plugin.current).toBeNull();
+    });
+
+    it('brak sieci, błąd pobrania i odrzucony podpis mają osobne, bezpieczne wyniki', async () => {
+      const offline = setup({ manifest: await manifestFor('1.0.1-ota.2', 1) });
+      offline.state.fetchError = true;
+      await offline.controller.signalReady();
+      offline.controller.setUser({ uid: 'u1', isAdmin: false });
+      expect(await offline.controller.checkForUpdate()).toEqual({ status: 'offline' });
+      expect(offline.plugin.calls).toEqual(['ready']);
+
+      const flaky = new FakeNativeLiveUpdate();
+      flaky.downloadError = new Error('Bundle could not be downloaded.');
+      const network = setup({ plugin: flaky, manifest: await manifestFor('1.0.1-ota.2', 1) });
+      await network.controller.signalReady();
+      network.controller.setUser({ uid: 'u1', isAdmin: false });
+      expect(await network.controller.checkForUpdate()).toEqual({ status: 'offline', bundleId: '1.0.1-ota.2' });
+      expect(await network.controller.applyUpdate()).toBe('none');
+
+      const tampered = new FakeNativeLiveUpdate();
+      tampered.downloadError = new Error('Signature verification failed.');
+      const rejected = setup({ plugin: tampered, manifest: await manifestFor('1.0.1-ota.2', 1) });
+      await rejected.controller.signalReady();
+      rejected.controller.setUser({ uid: 'u1', isAdmin: false });
+      expect(await rejected.controller.checkForUpdate()).toEqual({ status: 'error', bundleId: '1.0.1-ota.2' });
+      expect(rejected.reports.map((entry) => entry.code)).toEqual(['live-update-bundle-rejected']);
+      expect(tampered.next).toBeNull();
+      expect(tampered.calls).not.toContain('reload');
+    });
+
+    it('uszkodzony manifest = błąd bez zmian; pakiet spoza kanału użytkownika nie jest dostępny przyciskiem', async () => {
+      const broken = setup({ manifest: { payload: '{}', signature: 'AAAA' } });
+      await broken.controller.signalReady();
+      broken.controller.setUser({ uid: 'u1', isAdmin: false });
+      expect(await broken.controller.checkForUpdate()).toEqual({ status: 'error' });
+      expect(broken.plugin.calls).toEqual(['ready']);
+
+      // Przycisk czyta manifest kanału przypisanego do usera (production), nie wybiera kanału.
+      const { controller, deps } = setup({ manifest: await manifestFor('1.0.1-ota.2', 1) });
+      await controller.signalReady();
+      controller.setUser({ uid: 'u1', isAdmin: false });
+      await controller.checkForUpdate();
+      expect(vi.mocked(deps.fetchJson).mock.calls[0][0]).toContain('production/ios/1.0.1/manifest.json');
+    });
+
+    it('przed sygnałem gotowości powłoki przycisk nic nie robi (rollback natywny musi działać)', async () => {
+      const { controller, plugin } = setup({ manifest: await manifestFor('1.0.1-ota.2', 1) });
+      expect(await controller.checkForUpdate()).toEqual({ status: 'error' });
+      expect(await controller.applyUpdate()).toBe('error');
+      expect(plugin.calls).toEqual([]);
+    });
+
+    it('czeka na trwający bieg automatyczny zamiast przejmować jego (starszy) wynik', async () => {
+      const { controller, plugin, state } = setup({ manifest: await manifestFor('1.0.1-ota.2', 1) });
+      await controller.signalReady();
+      controller.setUser({ uid: 'u1', isAdmin: false });
+      const automatic = controller.evaluate('startup');
+      state.manifest = await manifestFor('1.0.1-ota.3', 2);
+      const manual = controller.checkForUpdate();
+      await automatic;
+      expect(await manual).toEqual({ status: 'ready', bundleId: '1.0.1-ota.3' });
+      expect(plugin.next).toBe('1.0.1-ota.3');
+    });
+  });
+
   it('uszkodzony manifest: brak jakichkolwiek zmian w pluginie + telemetria', async () => {
     const { controller, plugin, reports } = setup({ manifest: { payload: '{"schema":1}', signature: 'AAAA' } });
     await controller.signalReady();

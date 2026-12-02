@@ -77,8 +77,44 @@ export interface EvaluateOutcome {
   ran: boolean;
   decision?: LiveUpdateDecision;
   trainingActive?: boolean;
+  /** Pakiet działający w chwili biegu (null = wbudowany). */
+  current?: BundleRef;
   error?: string;
 }
+
+// Ręczne „Sprawdź aktualizacje” w Profilu (2026-12-02, prośba właściciela).
+// Ten sam kanał, manifest, podpis i bramka treningu co bieg automatyczny —
+// przycisk tylko przyspiesza moment sprawdzenia i przeładowania.
+export type ManualCheckStatus =
+  | 'up-to-date'   // działa pakiet wskazany przez kanał (albo nic dla tego urządzenia)
+  | 'ready'        // nowy pakiet pobrany i ustawiony jako następny: można przeładować
+  | 'training'     // pobrany, ale trwa trening / czeka zapis: aktywacja po nim
+  | 'offline'      // manifest albo pakiet nie doszedł (sieć)
+  | 'error';
+
+export interface ManualCheckResult {
+  status: ManualCheckStatus;
+  /** Docelowy pakiet (null = powrót do wbudowanego); brak przy up-to-date/offline/error. */
+  bundleId?: BundleRef;
+}
+
+export type ManualApplyResult = 'reloading' | 'training' | 'none' | 'error';
+
+export const summarizeManualCheck = (outcome: EvaluateOutcome): ManualCheckResult => {
+  const decision = outcome.decision;
+  if (!outcome.ran || !decision) return { status: 'error' };
+  if (decision.reason.startsWith('manifest-unavailable')) return { status: 'offline' };
+  if (decision.reason.startsWith('manifest-invalid')) return { status: 'error' };
+  if (decision.desired.kind !== 'bundle' || decision.desired.bundleId === (outcome.current ?? null)) {
+    return { status: 'up-to-date' };
+  }
+  const bundleId = decision.desired.bundleId;
+  // Pobranie się nie udało: odrzucona treść (podpis/checksum) to błąd, reszta to sieć.
+  if (outcome.error) return { status: REJECTED_BUNDLE.test(outcome.error) ? 'error' : 'offline', bundleId };
+  if (decision.download) return { status: 'error', bundleId };
+  if (outcome.trainingActive) return { status: 'training', bundleId };
+  return { status: 'ready', bundleId };
+};
 
 export const createLiveUpdateController = (deps: LiveUpdateControllerDeps) => {
   let readyState: { rollback: boolean; previousBundleId: string | null; currentBundleId: string | null } | null = null;
@@ -222,7 +258,7 @@ export const createLiveUpdateController = (deps: LiveUpdateControllerDeps) => {
         // Sieć (timeout, przerwane pobieranie) = cicho, ponowimy przy następnym
         // wznowieniu. Odrzucenie treści (podpis/checksum) = alarm w telemetrii.
         if (REJECTED_BUNDLE.test(message)) report('live-update-bundle-rejected', `${target.bundleId} ${message}`);
-        return { ran: true, decision, trainingActive, error: message };
+        return { ran: true, decision, trainingActive, current, error: message };
       }
     }
 
@@ -245,7 +281,7 @@ export const createLiveUpdateController = (deps: LiveUpdateControllerDeps) => {
     if (decision.reloadNow) {
       await deps.plugin.reload();
     }
-    return { ran: true, decision, trainingActive };
+    return { ran: true, decision, trainingActive, current };
   };
 
   const evaluate = (trigger: EvaluateTrigger, resumeAfterLongBackground = false): Promise<EvaluateOutcome> => {
@@ -308,6 +344,39 @@ export const createLiveUpdateController = (deps: LiveUpdateControllerDeps) => {
     },
 
     evaluate,
+
+    /**
+     * Ręczne sprawdzenie z Profilu: czeka na ewentualny bieg automatyczny, potem
+     * wymusza świeży manifest (bez 30-minutowego cache), pobiera pakiet i ustawia
+     * go jako następny. NIE przeładowuje — to osobna, jawna akcja usera (applyUpdate).
+     */
+    async checkForUpdate(): Promise<ManualCheckResult> {
+      if (!readyState) return { status: 'error' };
+      while (inFlight) await inFlight;
+      return summarizeManualCheck(await evaluate('manual'));
+    },
+
+    /**
+     * Przeładowanie do pobranego pakietu na żądanie usera. Bramka treningu jest
+     * sprawdzana ponownie tuż przed przeładowaniem (niezmiennik 4: nigdy w treningu).
+     */
+    async applyUpdate(): Promise<ManualApplyResult> {
+      if (!readyState) return 'error';
+      try {
+        while (inFlight) await inFlight;
+        if (await readTrainingActive()) return 'training';
+        const [current, next] = await Promise.all([
+          deps.plugin.getCurrentBundle().then((r) => r.bundleId ?? null),
+          deps.plugin.getNextBundle().then((r) => r.bundleId ?? null),
+        ]);
+        if (next === current) return 'none';
+        deps.log?.(`manual apply current=${current ?? 'builtin'} -> next=${next ?? 'builtin'}`);
+        await deps.plugin.reload();
+        return 'reloading';
+      } catch {
+        return 'error';
+      }
+    },
 
     getChannel: channel,
   };

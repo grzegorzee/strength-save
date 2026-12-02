@@ -130,6 +130,13 @@ deweloperski Vite domyślnie blokuje `*.pem`.
   (plugin czyści niedokończone pobrania przy starcie). Pobrany pakiet staje się „następnym” i działa
   od kolejnego zimnego startu; przeładowanie od razu tylko po powrocie z tła po >= 10 min albo po
   automatycznym rollbacku.
+- **Ręczne sprawdzenie (od 2026-12-02):** Profil, sam dół, „Sprawdź aktualizacje” (tylko natywnie).
+  Wymusza świeży manifest kanału przypisanego do konta (bez 30-minutowego cache), pobiera pakiet
+  i ustawia go jako „następny”; przeładowanie dopiero po osobnym tapnięciu „Zainstaluj i uruchom
+  ponownie” (`checkForUpdate` / `applyUpdate` w kontrolerze). Te same zabezpieczenia co bieg
+  automatyczny: podpis manifestu i pakietu, zgodność natywna, rollout, bramka treningu sprawdzana
+  także tuż przed przeładowaniem. Przycisk nie wybiera kanału i niczego nie odblokowuje: daje
+  ten sam pakiet, który apka wzięłaby przy najbliższym zimnym starcie.
 - **Nigdy w trakcie treningu:** bramka (`live-update-activity.ts`) blokuje aktywację, gdy: trasa
   `/workout/*`, istnieje draft nieukończony dotknięty w ciągu 12 h, `finalSyncPending`/`healthSyncPending`,
   błąd odczytu IndexedDB, user nieznany. Przy zejściu do tła w trakcie treningu „następny” jest
@@ -199,5 +206,9 @@ Propozycja tekstu do „Notes for Review” (EN, do wklejenia):
 > executed by WebKit), used only for bug fixes and small improvements of existing features,
 > consistent with Guideline 2.5.2 and DPLA 3.3.1(B). Updates are signed and verified on device,
 > never change the app's purpose, never add new features and never bypass OS security. New
-> features always ship as new App Store builds. There is no hidden or user-facing switch for this;
-> the version screen (Profile > About) shows the installed version and update number.
+> features always ship as new App Store builds. There is no hidden switch and no way to choose
+> what gets installed; Profile shows the installed version and update number, and a "Check for
+> updates" button at the bottom of Profile only fetches the same signed update earlier.
+
+Przy najbliższym buildzie sklepowym użyj tej wersji notatki (przycisk „Sprawdź aktualizacje”
+doszedł 2026-12-02 pakietem OTA, decyzja właściciela; patrz DECYZJE.md).

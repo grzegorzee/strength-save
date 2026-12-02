@@ -11,6 +11,36 @@
 
 ## DECYZJE
 
+### 2026-12-02: „Sprawdź aktualizacje” na dole Profilu (iOS i Android)
+
+- Prośba właściciela: możliwość ręcznej aktualizacji z Profilu, na samym dole.
+  Dotąd nowy pakiet OTA wchodził dopiero po dwóch zimnych startach albo po
+  powrocie z tła po 10 min, a manifest był odświeżany najwyżej co 30 min.
+- Co: `ManualUpdateCheck` pod wersją w stopce Profilu (tylko natywnie; web
+  aktualizuje się przez PWA). Dwa kroki: „Sprawdź aktualizacje” (świeży manifest,
+  pobranie, ustawienie jako następny) i osobne „Zainstaluj i uruchom ponownie”.
+  Kontroler: `checkForUpdate` / `applyUpdate`; trigger `manual` już istniał w typie.
+- Niezmienniki (pod testem): bieg automatyczny bez zmian (cache 30 min zostaje);
+  samo sprawdzenie nigdy nie przeładowuje; bramka treningu sprawdzana także tuż
+  przed przeładowaniem; przycisk czyta kanał przypisany do konta, nie wybiera go;
+  odrzucony podpis = błąd + telemetria, brak aktywacji; przed `ready()` nic nie robi.
+- Klasyfikacja wg LIVE-UPDATES §1: uznane za drobne usprawnienie istniejącego
+  mechanizmu (ten sam podpisany pakiet, wcześniej), nie nową funkcję. Graniczne,
+  bo notatka do App Review mówiła „no user-facing switch”; notatka w §8
+  zaktualizowana do użycia przy najbliższym buildzie sklepowym.
+- Weryfikacja natywna (build debug, dane fikcyjne, prawdziwy bucket produkcyjny):
+  symulator iOS 26.5 i emulator Androida API 35: przycisk nad dolną nawigacją,
+  sprawdzenie pobrało i zweryfikowało podpisem `1.0.3-ota.4`, „Zainstaluj”
+  przeładowało WebView, plugin raportuje `current = 1.0.3-ota.4`, drugie
+  sprawdzenie: „Masz najnowszą wersję”.
+- Czego to NIE dowodzi: w buildzie debug WebView po przeładowaniu wraca na serwer
+  deweloperski, więc nie widziałem ekranu wczytanego Z pakietu; ta część idzie
+  tą samą ścieżką `reload()` co dotychczasowe przeładowanie po długim tle.
+  Do potwierdzenia na telefonie.
+- Bramki: typecheck, lint, 4896 testów apki (+14), e2e mock 434/434, build,
+  budżet paczki (start 1 530 730 B z 1 536 000 B: zapas 0,3%, kolejne teksty
+  w paczce startowej wymagają odchudzenia).
+
 ### 2026-11-30: OTA 1.0.3-ota.4 na production (iOS i Android)
 
 - Decyzja właściciela: promocja od razu, bez wcześniejszego testu na kanale

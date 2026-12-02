@@ -12,6 +12,7 @@ import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
 import { useToast } from '@/hooks/use-toast';
 import { useAppVersionLabel } from '@/hooks/useAppVersionLabel';
 import { AboutVersionLine } from '@/components/live-update/AboutVersionLine';
+import { ManualUpdateCheck } from '@/components/live-update/ManualUpdateCheck';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { LANGUAGES, type LanguageCode } from '@/i18n';
 import { DeleteAccountDialog } from '@/components/DeleteAccountDialog';
@@ -972,6 +973,8 @@ const Profile = () => {
         <p className="pb-1 text-center font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
           {t('profile.footer.version', { version: appVersionLabel })}
         </p>
+        {/* 2026-12-02: ręczne sprawdzenie aktualizacji OTA (tylko natywnie). */}
+        <ManualUpdateCheck />
       </div>
 
       {/* Reset password confirm dialog (krok 5, spec 2026-08-11) */}
