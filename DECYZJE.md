@@ -37,6 +37,11 @@
   deweloperski, więc nie widziałem ekranu wczytanego Z pakietu; ta część idzie
   tą samą ścieżką `reload()` co dotychczasowe przeładowanie po długim tle.
   Do potwierdzenia na telefonie.
+- Wydanie: `1.0.3-ota.5` na internal, potem tego samego dnia promocja na
+  production (iOS i Android, 100%, odczyt kontrolny OK, sequence 5) na polecenie
+  właściciela, bez wcześniejszego testu na telefonie (na natywnych tylko on i Asia).
+  Web nie wdrażany (przycisku tam nie ma). Rollback:
+  `npm run live-update:publish -- --channel production --rollback --publish`.
 - Bramki: typecheck, lint, 4896 testów apki (+14), e2e mock 434/434, build,
   budżet paczki (start 1 530 730 B z 1 536 000 B: zapas 0,3%, kolejne teksty
   w paczce startowej wymagają odchudzenia).
