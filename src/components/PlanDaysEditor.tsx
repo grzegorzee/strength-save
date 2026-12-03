@@ -33,6 +33,15 @@ export interface PlanDaysEditorProps {
   /** Mutacje struktury dni (add/remove/duplicate/weekday/focus) — host zapisuje jak chce (savePlan / stan lokalny). */
   onDaysChange: (days: TrainingDay[]) => void;
   onAddExercise: (dayId: string, exercise: LibraryExercise) => void;
+  /**
+   * v3: dodanie kilku ćwiczeń jednym zapisem. Gdy podane, okno dodawania
+   * pozwala zaznaczyć kilka pozycji. Osobny handler zamiast pętli po
+   * onAddExercise: handlery edytorów liczą id z planu z domknięcia, więc kolejne
+   * wywołania w jednym ticku nadpisałyby się nawzajem.
+   */
+  onAddExercises?: (dayId: string, exercises: LibraryExercise[]) => void;
+  /** v3: nazwy ostatnio używanych ćwiczeń (od najnowszego) do pierwszej sekcji okna wyboru. */
+  recentExerciseNames?: string[];
   onSwapExercise: (dayId: string, exerciseId: string, exercise: LibraryExercise) => void;
   onRemoveExercise: (dayId: string, exerciseId: string) => void;
   onMoveExercise: (dayId: string, exerciseId: string, direction: 'up' | 'down') => void;
@@ -141,6 +150,8 @@ export const PlanDaysEditor = ({
   days,
   onDaysChange,
   onAddExercise,
+  onAddExercises,
+  recentExerciseNames,
   onSwapExercise,
   onRemoveExercise,
   onMoveExercise,
@@ -154,6 +165,7 @@ export const PlanDaysEditor = ({
   const { customExercises, addCustomExercise } = useCustomExercises(uid);
   const [pickerDayId, setPickerDayId] = useState<string | null>(null);
   const [swapDialog, setSwapDialog] = useState<{ dayId: string; exerciseId: string; exerciseName: string } | null>(null);
+  const pickerOpen = !!pickerDayId || !!swapDialog;
   const [editingSets, setEditingSets] = useState<
     { dayId: string; exerciseId: string; count: number | null; reps: string; raw: string } | null
   >(null);
@@ -421,16 +433,23 @@ export const PlanDaysEditor = ({
       </Card>
 
       <ExercisePicker
-        open={!!pickerDayId || !!swapDialog}
+        open={pickerOpen}
         onOpenChange={(open) => { if (!open) { setPickerDayId(null); setSwapDialog(null); } }}
         onPick={(ex) => {
           if (swapDialog) onSwapExercise(swapDialog.dayId, swapDialog.exerciseId, ex);
           else if (pickerDayId) onAddExercise(pickerDayId, ex);
         }}
-        title={swapDialog ? t('planeditor.swapExercise') : t('planbuilder.addExercise')}
+        // Zamiana zostaje pojedyncza (tap = wybór); dodawanie pozwala zaznaczyć kilka.
+        onPickMany={!swapDialog && pickerDayId && onAddExercises
+          ? (exercises) => onAddExercises(pickerDayId, exercises)
+          : undefined}
+        recentNames={recentExerciseNames}
+        title={swapDialog
+          ? t('planeditor.swapExercise')
+          : onAddExercises ? undefined : t('planbuilder.addExercise')}
         description={swapDialog
           ? t('planeditor.swappingExercise', { name: localizeExerciseName(swapDialog.exerciseName, lang) })
-          : t('planeditor.pickFromLibrary')}
+          : onAddExercises ? undefined : t('planeditor.pickFromLibrary')}
         customExercises={customExercises}
         onCreateCustomExercise={addCustomExercise}
       />

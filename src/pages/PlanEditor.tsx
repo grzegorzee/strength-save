@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -12,13 +12,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import { PlanDaysEditor } from '@/components/PlanDaysEditor';
 import { useTrainingPlan } from '@/hooks/useTrainingPlan';
+import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
+import { getRecentExerciseNames } from '@/lib/recent-exercises';
 import { useCurrentUser } from '@/contexts/UserContext';
 import type { LibraryExercise } from '@/data/exerciseLibrary';
 import type { TrainingDay } from '@/data/trainingPlan';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { localizeExerciseName } from '@/data/exercise-i18n';
-import { nextExerciseIdForDay, defaultSetsForType } from '@/lib/plan-cycle-utils';
+import { nextExerciseIdForDay, defaultSetsForType, appendExercisesToDay } from '@/lib/plan-cycle-utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { DEFAULT_PROGRESSION, type ProgressionConfig } from '@/lib/progression-engine';
@@ -42,6 +44,11 @@ const PlanEditor = () => {
     moveExercise,
     resetToDefault,
   } = useTrainingPlan(uid);
+
+  // v3: „Ostatnio używane" w oknie wyboru. Najtańszy poziom odczytu (ostatnie
+  // treningi, bez pomiarów i bez sondy masy ciała), współdzielony z ekranem „Dzisiaj".
+  const { workouts: recentWorkouts } = useFirebaseWorkouts(uid, { measurements: 'none', workouts: 'recent', rawWorkouts: true });
+  const recentExerciseNames = useMemo(() => getRecentExerciseNames(recentWorkouts), [recentWorkouts]);
 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
@@ -69,6 +76,22 @@ const PlanEditor = () => {
 
     if (result.success) {
       toast({ title: t('planeditor.addedTitle'), description: localizeExerciseName(ex.name, lang) });
+    } else {
+      reportError(result.error);
+    }
+  };
+
+  // v3: kilka ćwiczeń jednym zapisem planu (jedna rewizja, jedno potwierdzenie).
+  const handleAddMany = async (dayId: string, exercises: LibraryExercise[]) => {
+    if (exercises.length === 0 || !plan.some(d => d.id === dayId)) return;
+
+    const result = await savePlan(plan.map(d => (d.id === dayId ? appendExercisesToDay(d, exercises) : d)));
+
+    if (result.success) {
+      toast({
+        title: t('planeditor.addedTitle'),
+        description: exercises.map(ex => localizeExerciseName(ex.name, lang)).join(', '),
+      });
     } else {
       reportError(result.error);
     }
@@ -150,6 +173,8 @@ const PlanEditor = () => {
         days={plan}
         onDaysChange={handleDaysChange}
         onAddExercise={handleAdd}
+        onAddExercises={handleAddMany}
+        recentExerciseNames={recentExerciseNames}
         onSwapExercise={handleSwap}
         onRemoveExercise={handleRemove}
         onMoveExercise={handleMove}

@@ -93,6 +93,8 @@ test('R2: plan → serie → swap dziś/na stałe → szybki trening → powrót
   const picker = page.getByRole('dialog');
   await picker.getByPlaceholder(/Szukaj|Find/).fill('wioslowanie hantlami');
   await picker.getByText(ADHOC_PICK).click();
+  // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+  await picker.getByTestId('picker-add-selected').click();
   await expect(page.getByRole('heading', { name: ADHOC_PICK })).toBeVisible();
 
   // Powrót do planu: komplet ćwiczeń, zamiany na swoich pozycjach, zrobione serie zostały.

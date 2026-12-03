@@ -122,14 +122,19 @@ test.describe('T6: picker ćwiczeń i kategoria Kondycja', () => {
     await page.addInitScript(() => localStorage.setItem('app-language', 'pl'));
     await navigateAndWait(page, '/plan/edit');
     await page.getByRole('button', { name: 'Dodaj ćwiczenie' }).first().click();
-    const dialog = page.getByRole('dialog');
+    // v3: partie mieszkają w arkuszu „Filtry” nad oknem wyboru (9 kafli z Kondycją).
+    const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('exercise-picker-scroll') });
     await expect(dialog).toBeVisible();
-    const grid = dialog.getByTestId('picker-category-grid');
-    await expect(grid.getByRole('button')).toHaveCount(10);
+    await dialog.getByTestId('picker-filters-button').click();
+    const sheet = page.getByTestId('picker-filters-sheet');
+    const grid = sheet.getByTestId('picker-category-grid');
+    await expect(grid.getByRole('button')).toHaveCount(9);
     await grid.getByRole('button', { name: 'Kondycja' }).click();
+    await sheet.getByRole('button', { name: /Pokaż wyniki/ }).click();
+    await expect(sheet).toBeHidden();
     await expect(dialog.getByText('Pchanie sań (Sled Push)')).toBeVisible();
     await expect(dialog.getByText('Rzut piłką lekarską o ścianę (Wall Ball)')).toBeVisible();
-    await grid.getByRole('button', { name: 'Wszystkie' }).click();
+    await dialog.getByRole('button', { name: 'Usuń filtr: Kondycja' }).click();
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('pompki na kolanach');
     await expect(dialog.getByText('Pompki na kolanach')).toBeVisible();
   });
@@ -138,9 +143,11 @@ test.describe('T6: picker ćwiczeń i kategoria Kondycja', () => {
     await page.addInitScript(() => localStorage.setItem('app-language', 'en'));
     await navigateAndWait(page, '/plan/edit');
     await page.getByRole('button', { name: /Add exercise/ }).first().click();
-    const dialog = page.getByRole('dialog');
-    const grid = dialog.getByTestId('picker-category-grid');
-    await grid.getByRole('button', { name: 'Conditioning' }).click();
+    const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('exercise-picker-scroll') });
+    await dialog.getByTestId('picker-filters-button').click();
+    const sheet = page.getByTestId('picker-filters-sheet');
+    await sheet.getByTestId('picker-category-grid').getByRole('button', { name: 'Conditioning' }).click();
+    await sheet.getByRole('button', { name: /Show results/ }).click();
     await expect(dialog.getByText('Sled Push', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Stationary Bike', { exact: true })).toBeVisible();
   });

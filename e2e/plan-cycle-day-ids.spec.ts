@@ -122,6 +122,8 @@ test.describe('Id dni aktywnego cyklu przy edycji planu (Z152)', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('wyciskanie sztangi na lawce plaskiej');
     await dialog.getByText('Wyciskanie sztangi na ławce płaskiej').click();
+    // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+    await dialog.getByTestId('picker-add-selected').click();
     await expect(dialog).toBeHidden();
 
     // (b) WSZYSTKIE dni planu w formacie `${START}-dN`, id istniejących bez zmian.

@@ -71,6 +71,8 @@ const addExerciseInPlanEditor = async (page: Page) => {
   await expect(dialog).toBeVisible();
   await dialog.getByPlaceholder(/Szukaj|Find/).fill('wyciskanie sztangi na lawce plaskiej');
   await dialog.getByText(ADDED_EXERCISE).click();
+  // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+  await dialog.getByTestId('picker-add-selected').click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(ADDED_EXERCISE).first()).toBeVisible();
 };

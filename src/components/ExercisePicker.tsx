@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -6,12 +6,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toggleButtonClasses } from '@/components/ui/chip-button';
+import { ExerciseThumb } from '@/components/exercises/ExerciseThumb';
 import { exerciseLibrary, categoryLabels, type LibraryExercise } from '@/data/exerciseLibrary';
 import type { CustomExercise, CustomExerciseInput } from '@/hooks/useCustomExercises';
-import { Search, Dumbbell, Plus, UserPlus, Loader2, ChevronDown } from 'lucide-react';
+import { Search, Plus, UserPlus, Loader2, ChevronDown, SlidersHorizontal, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { localizeCategory, localizeExerciseName } from '@/data/exercise-i18n';
@@ -20,12 +22,32 @@ import { toast } from '@/hooks/use-toast';
 import { reportClientErrorWithCurrentUid } from '@/lib/global-error-telemetry';
 
 const CUSTOM_SAVE_FEEDBACK_TIMEOUT_MS = 8_000;
+/** Ile ostatnio używanych ćwiczeń pokazuje pierwsza sekcja listy. */
+const RECENT_LIMIT = 5;
+
+type Category = LibraryExercise['category'];
+const CATEGORY_KEYS = Object.keys(categoryLabels) as Category[];
+
+// Kafel filtra = ten sam wzór co dotychczasowa siatka partii (X35a WP-A).
+const filterTileClasses = (on: boolean) => cn(
+  'flex min-h-[38px] touch-manipulation select-none items-center justify-center rounded-xl px-1.5 py-1.5 text-center text-[11px] font-bold uppercase leading-tight tracking-wide transition-colors',
+  toggleButtonClasses(on),
+  on ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground',
+);
 
 export interface ExercisePickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Wybór pozycji (tap = wybór i zamknięcie). Przy renderFooter tap tylko zaznacza — wybór domyka footer. */
   onPick?: (exercise: LibraryExercise) => void;
+  /**
+   * Tryb dodawania kilku naraz (v3): tap zaznacza albo odznacza, stopka „Dodaj N"
+   * oddaje całą listę w kolejności zaznaczania i zamyka okno. Zamiana ćwiczenia
+   * zostaje w trybie pojedynczym (onPick / renderFooter).
+   */
+  onPickMany?: (exercises: LibraryExercise[]) => void;
+  /** Kanoniczne nazwy ostatnio używanych ćwiczeń, od najnowszego: pierwsza sekcja listy. */
+  recentNames?: string[];
   excludeNames?: string[];
   title?: string;
   description?: string;
@@ -44,6 +66,8 @@ export const ExercisePicker = ({
   open,
   onOpenChange,
   onPick,
+  onPickMany,
+  recentNames,
   excludeNames,
   title,
   description,
@@ -55,8 +79,12 @@ export const ExercisePicker = ({
   const { t, lang } = useTranslation();
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [category, setCategory] = useState<LibraryExercise['category'] | 'all'>(initialCategory ?? 'all');
+  // v3: partie jako zbiór (można łączyć); pusty zbiór = wszystkie.
+  const [muscles, setMuscles] = useState<ReadonlySet<Category>>(() => new Set(initialCategory ? [initialCategory] : []));
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [picked, setPicked] = useState<LibraryExercise | null>(null);
+  const multiple = Boolean(onPickMany);
+  const [selected, setSelected] = useState<LibraryExercise[]>([]);
   const [customForm, setCustomForm] = useState<CustomExerciseInput | null>(null);
   const [isSavingCustom, setIsSavingCustom] = useState(false);
   const [hasPendingCustomSave, setHasPendingCustomSave] = useState(false);
@@ -69,8 +97,10 @@ export const ExercisePicker = ({
     if (!open) return;
     setSearch('');
     setSearchFocused(false);
-    setCategory(initialCategory ?? 'all');
+    setMuscles(new Set(initialCategory ? [initialCategory] : []));
+    setFiltersOpen(false);
     setPicked(null);
+    setSelected([]);
     // Nierozstrzygnięty zapis zachowujemy także po zamknięciu pickera. Dzięki
     // temu ponowne otwarcie nie może przypadkiem wysłać drugiego addDoc.
     if (!pendingCustomSaveRef.current) setCustomForm(null);
@@ -84,15 +114,55 @@ export const ExercisePicker = ({
   const excluded = new Set(excludeNames ?? []);
   const matchesFilters = (ex: LibraryExercise) => {
     if (excluded.has(ex.name)) return false;
-    const matchesCategory = category === 'all' || ex.category === category;
+    const matchesCategory = muscles.size === 0 || muscles.has(ex.category);
     // Szukamy bez polskich znaków po nazwie PL, EN oraz kategorii.
     const matchesSearch = matchesQuery(search, [ex.name, localizeExerciseName(ex.name, 'en'), localizeCategory(ex.category, lang)]);
     return matchesCategory && matchesSearch;
   };
-  const filteredCustom = (customExercises ?? []).filter(matchesFilters);
-  const filtered = exerciseLibrary.filter(matchesFilters);
+  const matchingCustom = (customExercises ?? []).filter(matchesFilters);
+  const matchingLibrary = exerciseLibrary.filter(matchesFilters);
+
+  // „Ostatnio używane": tylko przy pustym wyszukiwaniu (fraza = user szuka czegoś
+  // konkretnego), z tymi samymi filtrami co reszta. Pozycja z tej sekcji nie
+  // powtarza się niżej, więc liczniki sekcji sumują się do liczby wyników.
+  const recentKey = (recentNames ?? []).join('\u0000');
+  const recentOrder = useMemo(
+    () => new Map((recentKey ? recentKey.split('\u0000') : []).map((name, index) => [name, index] as const)),
+    [recentKey],
+  );
+  const showRecent = search.trim() === '' && recentOrder.size > 0;
+  const recent = showRecent
+    ? [...matchingCustom, ...matchingLibrary]
+      .filter((ex) => recentOrder.has(ex.name))
+      .sort((a, b) => (recentOrder.get(a.name) ?? 0) - (recentOrder.get(b.name) ?? 0))
+      .slice(0, RECENT_LIMIT)
+    : [];
+  const recentShown = new Set(recent.map((ex) => ex.name));
+  const filteredCustom = matchingCustom.filter((ex) => !recentShown.has(ex.name));
+  const filtered = matchingLibrary.filter((ex) => !recentShown.has(ex.name));
+  const totalResults = recent.length + filteredCustom.length + filtered.length;
+
+  const toggleMuscle = (key: Category) => {
+    setMuscles((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const activeFilters = CATEGORY_KEYS.filter((key) => muscles.has(key));
+
+  const isSelected = (ex: LibraryExercise) => (multiple
+    ? selected.some((item) => item.name === ex.name)
+    : picked?.name === ex.name);
 
   const handleItemTap = (ex: LibraryExercise) => {
+    if (multiple) {
+      setSelected((prev) => (prev.some((item) => item.name === ex.name)
+        ? prev.filter((item) => item.name !== ex.name)
+        : [...prev, ex]));
+      return;
+    }
     if (renderFooter) {
       setPicked(ex);
       return;
@@ -165,31 +235,50 @@ export const ExercisePicker = ({
     }
   };
 
-  const renderItem = (ex: LibraryExercise, key: string) => (
-    <button
-      key={key}
-      className={cn(
-        'w-full text-left flex items-center gap-3 p-3 rounded-xl bg-surface-low hover:bg-surface-high transition-colors',
-        picked?.name === ex.name && 'ring-1 ring-primary bg-surface-high',
-      )}
-      onClick={() => handleItemTap(ex)}
-    >
-      <span className="h-9 w-9 shrink-0 rounded-lg bg-surface-highest flex items-center justify-center text-primary">
-        <Dumbbell className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium text-sm truncate">{localizeExerciseName(ex.name, lang)}</span>
-        <span className="block text-xs text-muted-foreground truncate">
-          {localizeCategory(ex.category, lang)}
-          {' · '}
-          {ex.isBodyweight
-            ? t('picker.bodyweight')
-            : ex.type === 'compound' ? t('planbuilder.compound') : t('planbuilder.isolation')}
+  const confirmSelected = () => {
+    if (selected.length === 0) return;
+    onPickMany?.(selected);
+    handleOpenChange(false);
+  };
+
+  const renderItem = (ex: LibraryExercise, key: string) => {
+    const on = isSelected(ex);
+    return (
+      <button
+        key={key}
+        type="button"
+        data-testid="picker-row"
+        aria-pressed={multiple ? on : undefined}
+        className={cn(
+          'w-full text-left flex items-center gap-3 p-3 rounded-xl bg-surface-low hover:bg-surface-high transition-colors',
+          on && 'ring-1 ring-primary bg-surface-high',
+        )}
+        onClick={() => handleItemTap(ex)}
+      >
+        <ExerciseThumb name={ex.name} />
+        <span className="min-w-0 flex-1">
+          {/* Nazwa może zająć dwie linie: przy miniaturze obcięte nazwy były nie do odróżnienia. */}
+          <span className="block font-medium text-sm leading-tight line-clamp-2">{localizeExerciseName(ex.name, lang)}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground truncate">
+            {localizeCategory(ex.category, lang)}
+            {' · '}
+            {ex.isBodyweight
+              ? t('picker.bodyweight')
+              : ex.type === 'compound' ? t('planbuilder.compound') : t('planbuilder.isolation')}
+          </span>
         </span>
-      </span>
-      <Plus className="h-4 w-4 shrink-0 text-primary" />
-    </button>
-  );
+        {multiple && on ? (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-background">
+            <Check className="h-4 w-4" strokeWidth={3} />
+          </span>
+        ) : (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center">
+            <Plus className="h-4 w-4 text-primary" />
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -201,9 +290,11 @@ export const ExercisePicker = ({
       >
         <DialogHeader className={cn('px-5 pt-5', searchFocused ? 'pb-2' : 'pb-3')}>
           <DialogTitle className="font-heading font-bold uppercase tracking-tight">
-            {title ?? t('picker.title')}
+            {title ?? t(multiple ? 'picker.titleMany' : 'picker.title')}
           </DialogTitle>
-          {!searchFocused && <DialogDescription>{description ?? t('picker.description')}</DialogDescription>}
+          {!searchFocused && (
+            <DialogDescription>{description ?? t(multiple ? 'picker.descriptionMany' : 'picker.description')}</DialogDescription>
+          )}
         </DialogHeader>
 
         <div className="px-5 pb-3 space-y-3">
@@ -220,7 +311,7 @@ export const ExercisePicker = ({
               enterKeyHint="search"
               className="pl-9 h-11 rounded-xl bg-surface-lowest border-0"
             />
-            {searchFocused && (
+            {searchFocused ? (
               <button
                 type="button"
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-highest text-muted-foreground"
@@ -233,31 +324,50 @@ export const ExercisePicker = ({
               >
                 <ChevronDown className="h-5 w-5" />
               </button>
+            ) : (
+              // Licznik w osobnym spanie: plakietka wystaje poza przycisk, a nie może
+              // powiększać jego pola dotyku ani zasłaniać ikony.
+              <span className="relative shrink-0">
+                <button
+                  type="button"
+                  data-testid="picker-filters-button"
+                  aria-label={t('picker.filters')}
+                  aria-haspopup="dialog"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-highest text-foreground transition-colors hover:bg-surface-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setFiltersOpen(true)}
+                >
+                  <SlidersHorizontal className="h-5 w-5" />
+                </button>
+                {activeFilters.length > 0 && (
+                  <span
+                    data-testid="picker-filters-count"
+                    className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-background"
+                  >
+                    {activeFilters.length}
+                  </span>
+                )}
+              </span>
             )}
           </div>
 
-          {/* X35a WP-A: kategorie jako siatka kompaktowych kafli (wszystkie
-              widoczne od razu, bez przewijania w bok). T6: "Wszystkie" na pełną
-              szerokość, 9 partii (z Kondycją) w siatce 3x3. */}
-          <div className={cn('grid grid-cols-3 gap-1.5', searchFocused && 'hidden')} data-testid="picker-category-grid">
-            {(['all', ...Object.keys(categoryLabels)] as (LibraryExercise['category'] | 'all')[]).map((key) => {
-              const on = category === key;
-              return (
+          {/* v3: siatka partii mieszka w arkuszu „Filtry"; tu zostają tylko aktywne
+              filtry jako kafle do zdjęcia jednym tapnięciem. */}
+          {activeFilters.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" data-testid="picker-active-filters">
+              {activeFilters.map((key) => (
                 <button
                   key={key}
                   type="button"
-                  aria-pressed={on}
-                  onClick={() => setCategory(key)}
-                  className={cn('flex min-h-[38px] touch-manipulation select-none items-center justify-center rounded-xl px-1.5 py-1.5 text-center text-[11px] font-bold uppercase leading-tight tracking-wide transition-colors',
-                    key === 'all' && 'col-span-3',
-                    toggleButtonClasses(on),
-                    on ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground')}
+                  aria-label={t('picker.removeFilter', { name: localizeCategory(key, lang) })}
+                  onClick={() => toggleMuscle(key)}
+                  className={cn(filterTileClasses(true), 'gap-1.5 px-3')}
                 >
-                  {key === 'all' ? t('exercises.all') : localizeCategory(key, lang)}
+                  {localizeCategory(key, lang)}
+                  <X className="h-3.5 w-3.5" />
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
           {/* X28 WP-A: przycisk NAD scrollowaną listą — widoczny bez scrollowania
               niezależnie od długości listy (wcześniej ginął nad ~200 pozycjami). */}
           {onCreateCustomExercise && !customForm && !searchFocused && (
@@ -267,7 +377,7 @@ export const ExercisePicker = ({
               className="w-full gap-1.5"
               onClick={() => setCustomForm({
                 name: search.trim(),
-                category: category === 'all' ? 'chest' : category,
+                category: activeFilters[0] ?? 'chest',
                 isBodyweight: false,
                 type: 'compound',
               })}
@@ -390,21 +500,86 @@ export const ExercisePicker = ({
             </>
           )}
 
+          {recent.length > 0 && (
+            <div className="space-y-2" data-testid="picker-recent">
+              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('picker.recent')}</p>
+              {recent.map((ex) => renderItem(ex, `recent-${ex.name}`))}
+            </div>
+          )}
+
           <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-            {t('planbuilder.resultsCount', { n: filtered.length })}
+            {recent.length > 0
+              ? t('picker.rest', { n: filtered.length })
+              : t('planbuilder.resultsCount', { n: filtered.length })}
           </p>
           {filtered.map((ex) => renderItem(ex, ex.name))}
-          {filtered.length === 0 && filteredCustom.length === 0 && (
+          {totalResults === 0 && (
             <p className="text-center text-muted-foreground py-8 text-sm">{t('planbuilder.noExercisesFound')}</p>
           )}
         </div>
 
-        {renderFooter && picked && (
+        {!multiple && renderFooter && picked && (
           <div className="border-t border-border px-5 py-4 space-y-2 bg-background">
             <p className="text-sm font-medium truncate">{localizeExerciseName(picked.name, lang)}</p>
             {renderFooter(picked)}
           </div>
         )}
+
+        {multiple && selected.length > 0 && (
+          <div className="border-t border-border px-5 py-4 space-y-2 bg-background" data-testid="picker-multi-footer">
+            <p className="text-sm font-medium" aria-live="polite">{t('picker.selectedCount', { n: selected.length })}</p>
+            <Button className="min-h-11 w-full" data-testid="picker-add-selected" onClick={confirmSelected}>
+              {t('picker.addSelected', { n: selected.length })}
+            </Button>
+          </div>
+        )}
+
+        {/* Arkusz NAD oknem wyboru (nested: nie zamyka rodzica, warstwa wyżej).
+            Filtry działają od razu na liście pod spodem; przycisk tylko zamyka arkusz. */}
+        <Sheet nested open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <SheetContent
+            nested
+            side="bottom"
+            data-testid="picker-filters-sheet"
+            className="max-h-[92vh] rounded-t-2xl"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+          >
+            <SheetHeader className="text-left">
+              <p className="eyebrow-mono text-muted-foreground">{t('picker.filtersEyebrow')}</p>
+              <SheetTitle className="font-heading text-2xl font-bold uppercase">{t('picker.filters')}</SheetTitle>
+              <SheetDescription className="sr-only">{t('picker.filtersDescription')}</SheetDescription>
+            </SheetHeader>
+
+            <p className="mt-4 text-[11px] uppercase tracking-widest text-muted-foreground">{t('picker.filter.muscles')}</p>
+            <div className="mt-2 grid grid-cols-3 gap-1.5" data-testid="picker-category-grid">
+              {CATEGORY_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={muscles.has(key)}
+                  onClick={() => toggleMuscle(key)}
+                  className={filterTileClasses(muscles.has(key))}
+                >
+                  {localizeCategory(key, lang)}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="outline"
+                className="min-h-11 flex-1"
+                disabled={activeFilters.length === 0}
+                onClick={() => setMuscles(new Set())}
+              >
+                {t('picker.clearFilters')}
+              </Button>
+              <Button className="min-h-11 flex-[2]" onClick={() => setFiltersOpen(false)}>
+                {t('picker.showResults', { n: totalResults })}
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
       </DialogContent>
     </Dialog>
   );

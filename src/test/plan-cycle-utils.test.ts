@@ -9,6 +9,7 @@ import {
   getCycleStartPreview,
   hasExactWeekdaySelection,
   nextExerciseIdForDay,
+  appendExercisesToDay,
   planDaysMismatch,
   planExerciseOverlap,
   shouldMergeContinuousCycles,
@@ -64,6 +65,27 @@ describe('plan cycle utilities', () => {
     const trainingDay = day('day-1', ['ex-1-1', 'ex-1-3']);
 
     expect(nextExerciseIdForDay(trainingDay)).toBe('ex-1-4');
+  });
+
+  // v3: kilka ćwiczeń naraz. Id liczone z tego samego (starego) dnia dałyby duplikaty.
+  it('appends several exercises with unique consecutive ids and default sets, without mutating the day', () => {
+    const trainingDay = day('day-1', ['ex-1-1', 'ex-1-3']);
+    const before = JSON.stringify(trainingDay);
+
+    const next = appendExercisesToDay(trainingDay, [
+      { name: 'Wyciskanie hantli', type: 'compound' },
+      { name: 'Wznosy bokiem', type: 'isolation' },
+      { name: 'Wiosłowanie', type: 'compound' },
+    ]);
+
+    expect(next.exercises.map((exercise) => exercise.id)).toEqual(['ex-1-1', 'ex-1-3', 'ex-1-4', 'ex-1-5', 'ex-1-6']);
+    expect(next.exercises.slice(2).map((exercise) => [exercise.name, exercise.sets])).toEqual([
+      ['Wyciskanie hantli', '3 x 6-8'],
+      ['Wznosy bokiem', '3 x 10-12'],
+      ['Wiosłowanie', '3 x 6-8'],
+    ]);
+    expect(JSON.stringify(trainingDay)).toBe(before);
+    expect(appendExercisesToDay(trainingDay, [])).toBe(trainingDay);
   });
 
   it('builds the active cycle snapshot patch from the edited plan', () => {

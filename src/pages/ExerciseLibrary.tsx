@@ -247,6 +247,7 @@ const ExerciseLibrary = () => {
               <ExerciseListRow
                 key={ex.id ?? ex.name}
                 name={localizeExerciseName(ex.name, lang)}
+                thumbName={ex.name}
                 typeLabel={t(typeLabelKey(ex))}
                 onOpen={ex.id ? undefined : () => navigate(`/exercise/${slugifyExercise(ex.name)}`)}
               />
@@ -290,7 +291,7 @@ const ExerciseLibrary = () => {
         <div className="space-y-2">
           {customSearchResults.map((ex) => (
             <div key={ex.id} className="rounded-xl bg-surface-low">
-              <ExerciseListRow name={localizeExerciseName(ex.name, lang)} typeLabel={t(typeLabelKey(ex))} />
+              <ExerciseListRow name={localizeExerciseName(ex.name, lang)} thumbName={ex.name} typeLabel={t(typeLabelKey(ex))} />
             </div>
           ))}
           {searchResults.map((ex) => (

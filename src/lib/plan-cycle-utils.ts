@@ -94,6 +94,23 @@ export const nextExerciseIdForDay = (day: TrainingDay): string => {
   return `${prefix}-${maxExisting + 1}`;
 };
 
+/**
+ * v3: dodanie kilku ćwiczeń naraz na koniec dnia. Id nadawane kolejno na rosnącej
+ * kopii dnia: liczenie każdego id z tego samego (starego) dnia dałoby duplikaty.
+ */
+export const appendExercisesToDay = (
+  day: TrainingDay,
+  picks: ReadonlyArray<{ name: string; type: 'compound' | 'isolation' }>,
+): TrainingDay => picks.reduce<TrainingDay>((current, pick) => ({
+  ...current,
+  exercises: [...current.exercises, {
+    id: nextExerciseIdForDay(current),
+    name: pick.name,
+    sets: defaultSetsForType(pick.type),
+    instructions: [],
+  }],
+}), day);
+
 const normalizedExerciseKey = (name: string): string =>
   name.trim().toLocaleLowerCase('pl-PL').replace(/\s+/g, ' ');
 

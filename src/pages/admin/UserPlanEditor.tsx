@@ -11,7 +11,7 @@ import type { TrainingDay } from '@/data/trainingPlan';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { localizeExerciseName } from '@/data/exercise-i18n';
-import { nextExerciseIdForDay, defaultSetsForType } from '@/lib/plan-cycle-utils';
+import { nextExerciseIdForDay, defaultSetsForType, appendExercisesToDay } from '@/lib/plan-cycle-utils';
 import { RefreshCcw } from 'lucide-react';
 
 const UserPlanEditor = () => {
@@ -69,6 +69,22 @@ const UserPlanEditor = () => {
 
     if (result.success) {
       toast({ title: t('admin.added'), description: localizeExerciseName(ex.name, lang) });
+    } else {
+      reportError(result.error);
+    }
+  };
+
+  // v3: kilka ćwiczeń jednym zapisem planu (jedna rewizja, jedno potwierdzenie).
+  const handleAddMany = async (dayId: string, exercises: LibraryExercise[]) => {
+    if (exercises.length === 0 || !plan.some(d => d.id === dayId)) return;
+
+    const result = await savePlan(plan.map(d => (d.id === dayId ? appendExercisesToDay(d, exercises) : d)));
+
+    if (result.success) {
+      toast({
+        title: t('admin.added'),
+        description: exercises.map(ex => localizeExerciseName(ex.name, lang)).join(', '),
+      });
     } else {
       reportError(result.error);
     }
@@ -152,6 +168,7 @@ const UserPlanEditor = () => {
         days={plan}
         onDaysChange={handleDaysChange}
         onAddExercise={handleAdd}
+        onAddExercises={handleAddMany}
         onSwapExercise={handleSwap}
         onRemoveExercise={handleRemove}
         onMoveExercise={handleMove}

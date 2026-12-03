@@ -84,6 +84,12 @@ export const PlanBuilder = ({ initialDays, initialDurationWeeks = 12, draftStora
     } : d));
   };
 
+  // v3: kilka naraz. addExercise aktualizuje stan funkcyjnie, więc kolejne
+  // wywołania dokładają się po kolei.
+  const addExercises = (dayId: string, exercises: LibraryExercise[]) => {
+    exercises.forEach((ex) => addExercise(dayId, ex));
+  };
+
   const swapExercise = (dayId: string, exerciseId: string, ex: LibraryExercise) => {
     setDays(prev => prev.map(d => d.id === dayId ? {
       ...d,
@@ -217,6 +223,7 @@ export const PlanBuilder = ({ initialDays, initialDurationWeeks = 12, draftStora
         days={days}
         onDaysChange={setDays}
         onAddExercise={addExercise}
+        onAddExercises={addExercises}
         onSwapExercise={swapExercise}
         onRemoveExercise={removeExercise}
         onMoveExercise={moveExercise}

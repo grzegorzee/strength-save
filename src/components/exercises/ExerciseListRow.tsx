@@ -1,7 +1,10 @@
 import { ChevronRight } from 'lucide-react';
+import { ExerciseThumb } from '@/components/exercises/ExerciseThumb';
 
 interface ExerciseListRowProps {
   name: string;
+  /** v3: kanoniczna (PL) nazwa do miniatury z CDN; brak = wiersz bez miniatury. */
+  thumbName?: string;
   /** Zlokalizowany typ (Wielostawowe / Izolacja / Masa ciala). */
   typeLabel: string;
   /** Brak = wiersz informacyjny bez nawigacji (custom exercise nie ma /exercise/:slug). */
@@ -14,11 +17,13 @@ interface ExerciseListRowProps {
  * BEST/PR swiadomie pominiete: brak taniego agregatu per cwiczenie, a ladowanie
  * pelnej historii na tej stronie to koszt Firestore (plan WP-E, spec pkt 4).
  */
-export const ExerciseListRow = ({ name, typeLabel, onOpen }: ExerciseListRowProps) => {
+export const ExerciseListRow = ({ name, thumbName, typeLabel, onOpen }: ExerciseListRowProps) => {
   const inner = (
     <>
+      {thumbName !== undefined && <ExerciseThumb name={thumbName} />}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{name}</span>
+        {/* v3: do dwóch linii, bo obcięte nazwy wariantów były nie do odróżnienia. */}
+        <span className="block text-sm font-medium leading-tight line-clamp-2">{name}</span>
         <span className="eyebrow-mono mt-0.5 block text-muted-foreground">{typeLabel}</span>
       </span>
       {onOpen && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />}

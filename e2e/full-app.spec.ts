@@ -783,6 +783,8 @@ test.describe('Własne ćwiczenia (Z71)', () => {
     // substring-match łapie itemy listy (kategoria w opisie pozycji).
     await dialog.getByRole('button', { name: 'Plecy', exact: true }).last().click();
     await dialog.getByRole('button', { name: 'Zapisz i wybierz' }).click();
+    // v3: zapisane ćwiczenie trafia do zaznaczonych; dodanie zatwierdza „Dodaj 1”.
+    await dialog.getByRole('button', { name: 'Dodaj 1' }).click();
 
     // Własne ćwiczenie wylądowało w dniu planu (.first(): portal dialogu może jeszcze wisieć w DOM).
     await expect(page.getByText('Moje wiosłowanie').first()).toBeVisible();
@@ -827,6 +829,8 @@ test.describe('PlanDaysEditor (Z70)', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('przysiad ze sztanga (high');
     await dialog.getByText('Przysiad ze sztangą (High Bar)').click();
+    // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+    await dialog.getByTestId('picker-add-selected').click();
 
     // Duplikuj dzień — kopia z tym samym ćwiczeniem.
     await page.getByRole('button', { name: 'Duplikuj dzień' }).first().click();
@@ -837,6 +841,7 @@ test.describe('PlanDaysEditor (Z70)', () => {
     await page.getByRole('button', { name: 'Dodaj ćwiczenie' }).first().click();
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('martwy ciag rumunski');
     await dialog.getByText('Martwy Ciąg Rumuński (RDL)').click();
+    await dialog.getByTestId('picker-add-selected').click();
     // Pierwsze ćwiczenie ma celowo wyłączony przycisk „w górę”.
     // Wybieramy aktywny kontroler, żeby test nie zależał od liczby dni/wierszy.
     await page.locator('button[aria-label="Przesuń w górę"]:not(:disabled)').first().click();
@@ -1044,12 +1049,15 @@ test.describe('Szybki trening (Z104)', () => {
     const dialog1 = page.getByRole('dialog');
     await dialog1.getByPlaceholder(/Szukaj|Find/).fill('wyciskanie sztangi na lawce plaskiej');
     await dialog1.getByText('Wyciskanie sztangi na ławce płaskiej').click();
+    // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+    await dialog1.getByTestId('picker-add-selected').click();
     await expect(page.getByRole('heading', { name: 'Wyciskanie sztangi na ławce płaskiej' })).toBeVisible();
 
     await page.getByTestId('adhoc-add-exercise').click();
     const dialog2 = page.getByRole('dialog');
     await dialog2.getByPlaceholder(/Szukaj|Find/).fill('wioslowanie hantlami');
     await dialog2.getByText('Wiosłowanie hantlami na ławce (przodem)').click();
+    await dialog2.getByTestId('picker-add-selected').click();
     await expect(page.getByRole('heading', { name: 'Wiosłowanie hantlami na ławce (przodem)' })).toBeVisible();
 
     // Odhacz pierwszą serię ROBOCZĄ pierwszego ćwiczenia.
@@ -1178,6 +1186,8 @@ test.describe('Typy serii (Z105)', () => {
     let dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('plank');
     await dialog.getByText('Plank', { exact: true }).click();
+    // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+    await dialog.getByTestId('picker-add-selected').click();
     const plankCard = page.locator('.exercise-card').first();
     await expectVisibleFieldLabel(plankCard, 'Czas');
     const plankTime = plankCard.getByRole('group', { name: /Plank, Set 1, Czas/ });
@@ -1190,6 +1200,7 @@ test.describe('Typy serii (Z105)', () => {
     dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('spacer farmera');
     await dialog.getByText("Spacer farmera (Farmer's Walk)").click();
+    await dialog.getByTestId('picker-add-selected').click();
     const farmerCard = page.locator('.exercise-card').nth(1);
     await expectVisibleFieldLabel(farmerCard, 'Dystans');
     await farmerCard.getByRole('textbox', { name: /Set 1, kg/ }).fill('24');
@@ -1201,6 +1212,7 @@ test.describe('Typy serii (Z105)', () => {
     dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder(/Szukaj|Find/).fill('wspomagane');
     await dialog.getByText('Podciąganie wspomagane na maszynie').click();
+    await dialog.getByTestId('picker-add-selected').click();
     const assistCard = page.locator('.exercise-card').nth(2);
     await expectVisibleFieldLabel(assistCard, 'Asysta');
     await assistCard.getByRole('textbox', { name: /Set 1, Asysta/ }).fill('25');
@@ -1777,6 +1789,8 @@ test.describe('Ćwiczenia planu nie znikają przy częściowym szkicu (incydent 
     const picker = page.getByRole('dialog');
     await picker.getByPlaceholder(/Szukaj|Find/).fill('wioslowanie hantlami');
     await picker.getByText('Wiosłowanie hantlami na ławce (przodem)').click();
+    // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+    await picker.getByTestId('picker-add-selected').click();
     await expect(page.getByRole('heading', { name: 'Wiosłowanie hantlami na ławce (przodem)' })).toBeVisible();
 
     // 3. Powrót do treningu z planu — TU przepadały ćwiczenia w incydencie 2026-07-20.

@@ -174,6 +174,8 @@ test.describe('Emulator: cykl życia planu', () => {
       const firstResult = page.getByRole('dialog').locator('button', { hasText: /martwy/i }).first();
       const pickedName = (await firstResult.textContent() ?? '').trim();
       await firstResult.click();
+      // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+      await page.getByTestId('picker-add-selected').click();
 
       // Ćwiczenie widoczne na liście dnia
       await expect(page.getByText(/martwy/i).first()).toBeVisible();

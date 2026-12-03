@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import type { LibraryExercise } from '@/data/exerciseLibrary';
+import { getExercisePosterUrl } from '@/lib/exercise-media';
 
 const toastMock = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/use-toast', () => ({ toast: toastMock, useToast: () => ({ toast: toastMock }) }));
@@ -65,26 +66,54 @@ describe('ExercisePicker (Z69)', () => {
     expect(screen.queryByText('Przysiad ze sztangą (High Bar)')).toBeNull();
   });
 
-  // 30 s: re-render pelnej biblioteki cwiczen pod coverage na runnerze CI
-  // potrafi przekroczyc domyslne 15 s (lokalnie test schodzi w <1 s).
-  it('chip kategorii zawęża listę', () => {
+  // v3 (2026-12-03): siatka partii przeniosła się z okna do arkusza „Filtry"
+  // (zakładka Mięśnie). Kafle te same co wcześniej: 3 kolumny, bez przewijania w bok.
+  it('arkusz filtrów: kafel partii zawęża listę, można łączyć partie', () => {
     renderPicker();
-    // X35a WP-A: kafle w siatce 3 kolumn, bez przewijania w bok. T6: Wszystkie
-    // (pełna szerokość) + 9 partii z Kondycją = 10 kafli.
-    const grid = screen.getByTestId('picker-category-grid');
+    expect(screen.queryByTestId('picker-category-grid')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
+    const sheet = screen.getByTestId('picker-filters-sheet');
+    const grid = within(sheet).getByTestId('picker-category-grid');
     expect(grid.className).toContain('grid-cols-3');
     expect(grid.className).not.toContain('overflow-x');
-    expect(grid.querySelectorAll('button[aria-pressed]')).toHaveLength(10);
-    expect(screen.getByRole('button', { name: 'Wszystkie' }).className).toContain('col-span-3');
-    expect(screen.getByRole('button', { name: 'Wszystkie' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Plecy' }));
-    expect(screen.getByRole('button', { name: 'Plecy' })).toHaveAttribute('aria-pressed', 'true');
+    // 9 partii (z Kondycją); „Wszystkie" zastąpił przycisk „Wyczyść".
+    expect(grid.querySelectorAll('button[aria-pressed]')).toHaveLength(9);
+    expect(within(sheet).getByRole('button', { name: 'Wyczyść' })).toBeDisabled();
+
+    fireEvent.click(within(grid).getByRole('button', { name: 'Plecy' }));
+    expect(within(grid).getByRole('button', { name: 'Plecy' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Wiosłowanie hantlami na ławce (przodem)')).toBeTruthy();
     expect(screen.queryByText('Wyciskanie sztangi na ławce płaskiej')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Kondycja' }));
+    expect(within(sheet).getByRole('button', { name: 'Pokaż wyniki (1)' })).toBeTruthy();
+
+    fireEvent.click(within(grid).getByRole('button', { name: 'Kondycja' }));
     expect(screen.getByText('Pchanie sań (Sled Push)')).toBeTruthy();
+    expect(screen.getByText('Wiosłowanie hantlami na ławce (przodem)')).toBeTruthy();
     expect(screen.queryByText('Przysiad ze sztangą (High Bar)')).toBeNull();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Wyczyść' }));
+    expect(screen.getByText('Przysiad ze sztangą (High Bar)')).toBeTruthy();
+    expect(within(grid).getByRole('button', { name: 'Plecy' })).toHaveAttribute('aria-pressed', 'false');
   }, 30000);
+
+  it('aktywny filtr: licznik na przycisku i kafel nad listą, który zdejmuje filtr', () => {
+    renderPicker({ initialCategory: 'back' });
+    expect(screen.getByTestId('picker-filters-count').textContent).toBe('1');
+    expect(screen.queryByText('Wyciskanie sztangi na ławce płaskiej')).toBeNull();
+    const chips = screen.getByTestId('picker-active-filters');
+    fireEvent.click(within(chips).getByRole('button', { name: 'Usuń filtr: Plecy' }));
+    expect(screen.queryByTestId('picker-active-filters')).toBeNull();
+    expect(screen.queryByTestId('picker-filters-count')).toBeNull();
+    expect(screen.getByText('Wyciskanie sztangi na ławce płaskiej')).toBeTruthy();
+  });
+
+  it('zamknięcie arkusza filtrów nie zamyka okna wyboru', () => {
+    const { onOpenChange } = renderPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
+    fireEvent.click(within(screen.getByTestId('picker-filters-sheet')).getByRole('button', { name: 'Pokaż wyniki (4)' }));
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(screen.getByText('Wyciskanie sztangi na ławce płaskiej')).toBeTruthy();
+  });
 
   it('excludeNames ukrywa pozycję', () => {
     renderPicker({ excludeNames: ['Wyciskanie sztangi na ławce płaskiej'] });
@@ -126,11 +155,12 @@ describe('ExercisePicker (Z69)', () => {
 
     fireEvent.focus(search);
     expect(screen.getByRole('button', { name: 'Ukryj klawiaturę' })).toBeTruthy();
-    expect(screen.getByTestId('picker-category-grid')).toHaveClass('hidden');
+    // Podczas pisania przycisk filtrów ustępuje miejsca schowaniu klawiatury.
+    expect(screen.queryByRole('button', { name: 'Filtry' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ukryj klawiaturę' }));
     expect(search).not.toHaveFocus();
-    expect(screen.getByTestId('picker-category-grid')).not.toHaveClass('hidden');
+    expect(screen.getByRole('button', { name: 'Filtry' })).toBeTruthy();
   });
 
   it('scroll formularza może się skurczyć nad klawiaturą, więc CTA pozostaje osiągalne', () => {
@@ -245,4 +275,122 @@ describe('ExercisePicker (Z69)', () => {
       vi.useRealTimers();
     }
   }, 30000);
+});
+
+// v3 (2026-12-03, makiety zaakceptowane przez właściciela): miniatury, wybór kilku
+// ćwiczeń naraz przy dodawaniu, sekcja „Ostatnio używane". Niezmiennik: tryb
+// pojedynczy (zamiana) działa jak dotąd — tap wybiera i zamyka.
+describe('ExercisePicker v3', () => {
+  const BENCH = 'Wyciskanie sztangi na ławce płaskiej';
+  const SQUAT = 'Przysiad ze sztangą (High Bar)';
+  const ROW = 'Wiosłowanie hantlami na ławce (przodem)';
+  const SLED = 'Pchanie sań (Sled Push)';
+  const rowOf = (name: string) => screen.getByText(name).closest('[data-testid="picker-row"]') as HTMLElement;
+
+  it('wiersz ma miniaturę: poster z CDN, a bez animacji ikonę; nazwa może się złamać', () => {
+    renderPicker({ customExercises: [{ id: 'c1', name: 'Moje ćwiczenie bez animacji', category: 'arms', type: 'isolation', isBodyweight: false }] });
+    const poster = getExercisePosterUrl(BENCH);
+    expect(poster).toBeTruthy();
+    expect(rowOf(BENCH).querySelector('img')?.getAttribute('src')).toBe(poster);
+    expect(rowOf(BENCH).querySelector('img')?.getAttribute('loading')).toBe('lazy');
+    expect(rowOf('Moje ćwiczenie bez animacji').querySelector('img')).toBeNull();
+    expect(rowOf('Moje ćwiczenie bez animacji').querySelector('svg')).toBeTruthy();
+    expect(screen.getByText(BENCH).className).not.toContain('truncate');
+  });
+
+  it('błąd wczytania postera podmienia miniaturę na ikonę (wiersz zostaje klikalny)', () => {
+    const { onPick } = renderPicker();
+    fireEvent.error(rowOf(BENCH).querySelector('img')!);
+    expect(rowOf(BENCH).querySelector('img')).toBeNull();
+    fireEvent.click(rowOf(BENCH));
+    expect(onPick).toHaveBeenCalledTimes(1);
+  });
+
+  it('wybór kilku: tap zaznacza i odznacza, „Dodaj N" oddaje listę w kolejności zaznaczania i zamyka', () => {
+    const onPickMany = vi.fn();
+    const { onPick, onOpenChange } = renderPicker({ onPickMany });
+    expect(screen.queryByTestId('picker-multi-footer')).toBeNull();
+
+    fireEvent.click(rowOf(SQUAT));
+    fireEvent.click(rowOf(BENCH));
+    fireEvent.click(rowOf(ROW));
+    fireEvent.click(rowOf(ROW));
+    expect(rowOf(SQUAT)).toHaveAttribute('aria-pressed', 'true');
+    expect(rowOf(ROW)).toHaveAttribute('aria-pressed', 'false');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(within(screen.getByTestId('picker-multi-footer')).getByText('Wybrane: 2')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj 2' }));
+    expect(onPickMany).toHaveBeenCalledTimes(1);
+    expect((onPickMany.mock.calls[0][0] as LibraryExercise[]).map((exercise) => exercise.name)).toEqual([SQUAT, BENCH]);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('wybór kilku: zaznaczenie przeżywa zmianę filtra i wyszukiwanie', () => {
+    const onPickMany = vi.fn();
+    renderPicker({ onPickMany });
+    fireEvent.click(rowOf(BENCH));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'przysiad' } });
+    expect(screen.queryByText(BENCH)).toBeNull();
+    fireEvent.click(rowOf(SQUAT));
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj 2' }));
+    expect((onPickMany.mock.calls[0][0] as LibraryExercise[]).map((exercise) => exercise.name)).toEqual([BENCH, SQUAT]);
+  });
+
+  it('ponowne otwarcie zaczyna bez zaznaczeń', () => {
+    const onPickMany = vi.fn();
+    const view = render(
+      <LanguageProvider>
+        <ExercisePicker open onOpenChange={() => {}} onPickMany={onPickMany} />
+      </LanguageProvider>,
+    );
+    fireEvent.click(rowOf(BENCH));
+    expect(screen.getByTestId('picker-multi-footer')).toBeTruthy();
+    view.rerender(<LanguageProvider><ExercisePicker open={false} onOpenChange={() => {}} onPickMany={onPickMany} /></LanguageProvider>);
+    view.rerender(<LanguageProvider><ExercisePicker open onOpenChange={() => {}} onPickMany={onPickMany} /></LanguageProvider>);
+    expect(screen.queryByTestId('picker-multi-footer')).toBeNull();
+  });
+
+  it('„Ostatnio używane" to pierwsza sekcja; pozycje nie powtarzają się niżej', () => {
+    renderPicker({ recentNames: [ROW, SQUAT, 'Ćwiczenie spoza biblioteki'] });
+    const recent = screen.getByTestId('picker-recent');
+    expect(within(recent).getByText('Ostatnio używane')).toBeTruthy();
+    expect(within(recent).getAllByTestId('picker-row').map((row) => row.textContent)).toEqual([
+      expect.stringContaining(ROW),
+      expect.stringContaining(SQUAT),
+    ]);
+    expect(screen.getAllByText(ROW)).toHaveLength(1);
+    expect(screen.getByText('Pozostałe · 2')).toBeTruthy();
+    expect(screen.getByText(BENCH)).toBeTruthy();
+    expect(screen.getByText(SLED)).toBeTruthy();
+  });
+
+  it('„Ostatnio używane" respektuje filtr partii i excludeNames, a znika przy wyszukiwaniu', () => {
+    renderPicker({ recentNames: [ROW, SQUAT], excludeNames: [SQUAT], initialCategory: 'back' });
+    expect(within(screen.getByTestId('picker-recent')).getAllByTestId('picker-row')).toHaveLength(1);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'wioslowanie' } });
+    expect(screen.queryByTestId('picker-recent')).toBeNull();
+    expect(screen.getAllByText(ROW)).toHaveLength(1);
+  });
+
+  it('bez historii nie ma sekcji „Ostatnio używane" i zostaje zwykły licznik', () => {
+    renderPicker({ recentNames: [] });
+    expect(screen.queryByTestId('picker-recent')).toBeNull();
+    expect(screen.getByText('4 ćwiczeń')).toBeTruthy();
+  });
+
+  it('własne ćwiczenie zapisane w trybie wielu trafia do zaznaczonych (okno zostaje otwarte)', async () => {
+    const created = { id: 'c9', name: 'Mój wynalazek', category: 'chest' as const, type: 'compound' as const, isBodyweight: false };
+    const onCreateCustomExercise = vi.fn().mockResolvedValue(created);
+    const onPickMany = vi.fn();
+    const { onOpenChange } = renderPicker({ onPickMany, onCreateCustomExercise });
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj własne ćwiczenie' }));
+    fireEvent.change(screen.getByPlaceholderText('Nazwa ćwiczenia (min 2 znaki)'), { target: { value: 'Mój wynalazek' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Zapisz i wybierz' })); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Dodaj 1' })).toBeTruthy());
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Dodaj 1' }));
+    expect((onPickMany.mock.calls[0][0] as LibraryExercise[]).map((exercise) => exercise.name)).toEqual(['Mój wynalazek']);
+  });
 });

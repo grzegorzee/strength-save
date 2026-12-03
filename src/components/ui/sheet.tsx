@@ -7,8 +7,25 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/contexts/LanguageContext";
 import { useExclusiveOverlayState } from "@/hooks/useExclusiveOverlay";
 
-const Sheet = ({ open: controlledOpen, defaultOpen, onOpenChange, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) => {
-  const [open, setOpen] = useExclusiveOverlayState(controlledOpen, defaultOpen, onOpenChange);
+interface SheetProps extends React.ComponentProps<typeof SheetPrimitive.Root> {
+  /**
+   * Arkusz otwierany Z WNĘTRZA dialogu (np. filtry w oknie wyboru ćwiczeń):
+   * to warstwa NAD rodzicem, więc nie ogłasza otwarcia i nie zamyka okna, w
+   * którym siedzi (ten sam kontrakt co AlertDialog). Razem z `nested` na
+   * SheetContent, który podnosi warstwę ponad DialogContent.
+   */
+  nested?: boolean;
+}
+
+const NESTED_OVERLAY_OPTIONS = { announce: false } as const;
+
+const Sheet = ({ open: controlledOpen, defaultOpen, onOpenChange, nested, ...props }: SheetProps) => {
+  const [open, setOpen] = useExclusiveOverlayState(
+    controlledOpen,
+    defaultOpen,
+    onOpenChange,
+    nested ? NESTED_OVERLAY_OPTIONS : undefined,
+  );
   return <SheetPrimitive.Root {...props} open={open} onOpenChange={setOpen} />;
 };
 
@@ -59,15 +76,18 @@ const sheetVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  /** Arkusz nad otwartym dialogiem: tło i treść o warstwę wyżej niż DialogContent (z-[51]). */
+  nested?: boolean;
+}
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
-  ({ side = "right", className, children, ...props }, ref) => {
+  ({ side = "right", nested = false, className, children, ...props }, ref) => {
     const { t } = useTranslation();
     return (
     <SheetPortal>
-      <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+      <SheetOverlay className={nested ? "z-[52]" : undefined} />
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), nested && "z-[53]", className)} {...props}>
         {children}
         {/* Z192: pole dotyku 44 px (HIG); rośnie POLE, nie glif. */}
         <SheetPrimitive.Close className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg opacity-70 ring-offset-background transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">

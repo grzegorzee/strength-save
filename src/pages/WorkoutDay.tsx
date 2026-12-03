@@ -81,6 +81,7 @@ import { applySessionExerciseSwap, planExerciseSwap } from '@/lib/exercise-swap'
 import { DraftSaveTotalFailure, hasDraftContent, workoutDraftDb, type ActiveWorkoutDraft } from '@/lib/workout-draft-db';
 import { setPwaUpdateBlocked } from '@/lib/pwa-update-guard';
 import { buildWorkoutDraftSnapshot } from '@/lib/workout-draft-snapshot';
+import { getRecentExerciseNames } from '@/lib/recent-exercises';
 import {
   applyHealthMetricChangeFence,
   type ExerciseMetricGrants,
@@ -191,6 +192,8 @@ const WorkoutDay = () => {
   const latestBodyWeightKg = selectLatestBodyWeightKg(measurements);
   const { plan: trainingPlan, swapExercise, isLoaded: planLoaded, progression, currentWeek, planDurationWeeks, reducedMode, vacation } = useTrainingPlan(uid);
   const { customExercises, addCustomExercise } = useCustomExercises(uid);
+  // v3: „Ostatnio używane" w oknie wyboru (dodawanie i zamiana) z historii, którą ekran już ma.
+  const recentExerciseNames = useMemo(() => getRecentExerciseNames(workouts), [workouts]);
   // Dla własnych ćwiczeń źródłem prawdy o bodyweight jest pole z pickera,
   // nie heurystyka po nazwie (Z71d).
   const resolveIsBodyweight = useCallback((name: string): boolean => {
@@ -551,40 +554,47 @@ const WorkoutDay = () => {
     planExerciseIdsRef.current = baseDay?.exercises.map((exercise) => exercise.id) ?? [];
   }, [baseDay]);
 
-  // Z104: dodanie ćwiczenia w locie do treningu ad-hoc. Serie pre-fillowane z historii
+  // Z104: dodanie ćwiczeń w locie do treningu ad-hoc. Serie pre-fillowane z historii
   // po nazwie (previousSetsByName), snapshot nazwy trafia do draftu (historia odporna na plan).
-  const handleAddAdhocExercise = (pick: LibraryExercise) => {
-    if (!day) return;
-    const existingIds = [...Object.keys(exerciseSetsRef.current), ...day.exercises.map((ex) => ex.id)];
-    const newId = buildAdhocExerciseId(pick.name, existingIds);
-    const prevSets = getPreviousSets(newId, pick.name);
-    // F3: w oknie trybu / na rampie po urlopie ciężar z tej samej decyzji co porada.
-    const modeTarget = computeModeTargets([{ ...day, exercises: [{ id: newId, name: pick.name, sets: '3 x 8', instructions: [] }] }], workouts, {
-      reducedMode: reducedMode ?? vacationToAdviceWindow(vacation),
-      sessionDateISO: targetDate,
-      trackingByName: { [pick.name]: resolveTracking(pick.name) },
-    })[day.id]?.[newId];
-    // F6: kg zeruje tylko czysty bodyweight. Rampa na powtórzeniach (MC bez dociążenia)
-    // niesie reps; przy ciężarze reps zostają z historii (syntetyczne '3 x 8').
-    const sets = createPrefilledSets(3, prevSets, resolveHidesWeight(pick.name), modeTarget
-      ? { weight: modeTarget.targetWeight, ...(modeTarget.targetWeight === null ? { reps: modeTarget.targetReps } : {}) }
-      : null);
+  // v3 (2026-12-03): kilka naraz JEDNYM zapisem szkicu. Pętla po starym, pojedynczym
+  // handlerze gubiłaby nazwy: każde wywołanie budowało exerciseNames ze stanu sprzed
+  // poprzedniego. Dla jednej pozycji wynik jest identyczny jak wcześniej.
+  const handleAddAdhocExercises = (picks: LibraryExercise[]) => {
+    if (!day || picks.length === 0) return;
 
     // WP-C (X38): pierwsze ćwiczenie w szybkim treningu = checkpoint OD RAZU.
     // Incydent 2026-08-26: skorupa sesji w chmurze (revision 0, zero ćwiczeń)
     // czekała na checkpoint 15 s / 5 min, który nigdy nie doszedł.
     const isFirstExercise = Object.keys(exerciseSetsRef.current).length === 0;
 
-    const nextSets = { ...exerciseSetsRef.current, [newId]: sets };
+    const nextSets = { ...exerciseSetsRef.current };
+    const nextNames = { ...(activeDraftRef.current?.exerciseNames ?? daySnapshotRef.current.names) };
+    let lastId = '';
+    for (const pick of picks) {
+      const existingIds = [...Object.keys(nextSets), ...day.exercises.map((ex) => ex.id)];
+      const newId = buildAdhocExerciseId(pick.name, existingIds);
+      const prevSets = getPreviousSets(newId, pick.name);
+      // F3: w oknie trybu / na rampie po urlopie ciężar z tej samej decyzji co porada.
+      const modeTarget = computeModeTargets([{ ...day, exercises: [{ id: newId, name: pick.name, sets: '3 x 8', instructions: [] }] }], workouts, {
+        reducedMode: reducedMode ?? vacationToAdviceWindow(vacation),
+        sessionDateISO: targetDate,
+        trackingByName: { [pick.name]: resolveTracking(pick.name) },
+      })[day.id]?.[newId];
+      // F6: kg zeruje tylko czysty bodyweight. Rampa na powtórzeniach (MC bez dociążenia)
+      // niesie reps; przy ciężarze reps zostają z historii (syntetyczne '3 x 8').
+      nextSets[newId] = createPrefilledSets(3, prevSets, resolveHidesWeight(pick.name), modeTarget
+        ? { weight: modeTarget.targetWeight, ...(modeTarget.targetWeight === null ? { reps: modeTarget.targetReps } : {}) }
+        : null);
+      nextNames[newId] = pick.name;
+      lastId = newId;
+    }
+
     exerciseSetsRef.current = nextSets;
     setExerciseSets(nextSets);
 
     const draftOverrides: Partial<ActiveWorkoutDraft> = {
-      exerciseNames: {
-        ...(activeDraftRef.current?.exerciseNames ?? daySnapshotRef.current.names),
-        [newId]: pick.name,
-      },
-      lastTouchedExerciseId: newId,
+      exerciseNames: nextNames,
+      lastTouchedExerciseId: lastId,
     };
     if (isFirstExercise && sessionId && uid) {
       void persistDraftSnapshot(draftOverrides, { showStatus: true })
@@ -3501,10 +3511,10 @@ const WorkoutDay = () => {
         <ExercisePicker
           open={showAddExercise}
           onOpenChange={setShowAddExercise}
-          title={t('adhoc.addExercise')}
           customExercises={customExercises}
           onCreateCustomExercise={addCustomExercise}
-          onPick={handleAddAdhocExercise}
+          onPickMany={handleAddAdhocExercises}
+          recentNames={recentExerciseNames}
         />
       )}
 
@@ -3519,6 +3529,7 @@ const WorkoutDay = () => {
             description={swapTarget ? t('planeditor.swappingExercise', { name: swapTarget.name }) : undefined}
             customExercises={customExercises}
             onCreateCustomExercise={addCustomExercise}
+            recentNames={recentExerciseNames}
             renderFooter={(picked) => (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">{t('workout.swapHowLong')}</p>

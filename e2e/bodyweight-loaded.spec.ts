@@ -94,6 +94,8 @@ test.describe('Masa ciała + dociążenie (F6)', () => {
     const picker = page.getByRole('dialog');
     await picker.getByPlaceholder(/Szukaj|Find/).fill('wioslowanie hantlami');
     await picker.getByText('Wiosłowanie hantlami na ławce (przodem)').click();
+    // v3: okno dodawania jest wielokrotne. Tap zaznacza, „Dodaj N” zatwierdza.
+    await picker.getByTestId('picker-add-selected').click();
     await expect(page.getByRole('heading', { name: 'Wiosłowanie hantlami na ławce (przodem)' })).toBeVisible();
 
     // 5. Powrót do planu: oba ćwiczenia, obie serie podciągania (MC i +10 kg) na miejscu.
