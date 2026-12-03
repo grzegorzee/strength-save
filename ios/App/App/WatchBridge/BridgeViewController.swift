@@ -8,5 +8,6 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WatchBridgePlugin())
         bridge?.registerPluginInstance(TimerSoundPlugin())
         bridge?.registerPluginInstance(HealthSyncPlugin())
+        bridge?.registerPluginInstance(NativeTabBarPlugin())
     }
 }

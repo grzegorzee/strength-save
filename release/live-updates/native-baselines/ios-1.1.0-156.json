@@ -3,9 +3,9 @@
   "platform": "ios",
   "nativeVersion": "1.1.0",
   "nativeBuild": 156,
-  "sourceCommit": "548dced5f678a3ad538cc6581a2aa5f64bbe5fc3",
-  "recordedAt": "2026-12-03T20:28:54.408Z",
-  "fingerprint": "4b4747c2a8adece48f8a806299ece32688caa98fd5ca444a397211d4b01ca416",
+  "sourceCommit": "54212e9be23c06fe3c7cf81606435acb8c68d7b3",
+  "recordedAt": "2026-12-03T21:41:17.559Z",
+  "fingerprint": "851a5e7c7eb993693b90fd36f16444f3ba7daf4988d0565e33a07e497baa012b",
   "inventory": {
     "platform": "ios",
     "core": {
@@ -113,8 +113,8 @@
       "TextZoom"
     ],
     "localNative": {
-      "files": 11,
-      "sha256": "7f17ec8157d3456b3dc87b41c5049b17f8777cfb4c427f97fe9d634dabb57000"
+      "files": 12,
+      "sha256": "556e61b0d7bd03d6f19102681b513a5c2e42f247bca148544083d79aa7757c03"
     }
   }
 }

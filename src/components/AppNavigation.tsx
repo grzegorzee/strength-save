@@ -1,5 +1,5 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Calendar, Trophy, Library, History, ScrollText, ChevronLeft, ChevronRight, LogOut, Settings, Shield, User, Ruler } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
@@ -20,6 +20,7 @@ import { useCurrentUser } from '@/contexts/UserContext';
 import { useAuth } from '@/hooks/useAuth';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { addAppStateListener } from '@/lib/app-lifecycle';
+import { useNativeTabBar } from '@/hooks/useNativeTabBar';
 import appIcon from '@/assets/app-icon.png';
 
 interface AppNavigationProps {
@@ -132,6 +133,21 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
       root.style.removeProperty('--mobile-nav-clearance');
     };
   }, [hideMobileNav]);
+
+  // iOS 26+: pasek rysuje system (prawdziwy Liquid Glass), a to menu zostaje pod
+  // spodem jako rezerwa i wraca, gdy tylko pasek natywny musi zniknąć.
+  const location = useLocation();
+  const nativeTabItems = useMemo(() => mainNavItems.map((item) => ({ id: item.id, title: t(item.labelKey) })), [t]);
+  const nativeTabBarShown = useNativeTabBar({
+    navRef: mobileNavRef,
+    items: nativeTabItems,
+    pathname: location.pathname,
+    enabled: !hideMobileNav,
+    onSelect: (id) => {
+      const target = mainNavItems.find((item) => item.id === id);
+      if (target) navigate(target.to);
+    },
+  });
 
   const displayName = profile?.displayName || t('dash.defaultName');
   const initials = displayName
@@ -297,7 +313,14 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
       {!hideMobileNav && <div aria-hidden className="fixed inset-x-0 bottom-0 z-30 h-[calc(1.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-background to-background/0 desktop-shell:hidden" />}
 
       {!hideMobileNav && (
-        <nav ref={mobileNavRef} aria-label={t('nav.ariaMobile')} className="kinetic-glass-bar fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 grid grid-cols-[repeat(5,minmax(min-content,1fr))] items-center rounded-3xl px-2 py-2 desktop-shell:hidden">
+        <nav
+          ref={mobileNavRef}
+          aria-label={t('nav.ariaMobile')}
+          aria-hidden={nativeTabBarShown || undefined}
+          // Bez pointer-events-none: niewidoczne menu musi dalej łapać „trafienie”,
+          // bo po nim hook poznaje, czy coś je zasłania (dotyk i tak bierze pasek natywny).
+          className={cn("kinetic-glass-bar fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 grid grid-cols-[repeat(5,minmax(min-content,1fr))] items-center rounded-3xl px-2 py-2 desktop-shell:hidden", nativeTabBarShown && "opacity-0")}
+        >
           {/* 2026-12-03 (zgłoszenie właściciela: ikony w dolnym menu nierówno): pięć
               RÓWNYCH kolumn, więc ikony stoją w równych odstępach. Wcześniej
               (2026-09-29) szerokość szła z treści etykiety (56-80 px), bo równy
@@ -311,6 +334,7 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
               to={item.to}
               className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               data-tour={`nav-${item.id}`}
+              tabIndex={nativeTabBarShown ? -1 : undefined}
             >
               {({ isActive }) => (
                 <>
