@@ -350,6 +350,22 @@
           "rolloutPercent": 100,
           "at": "2026-12-03T16:05:56.206Z",
           "kind": "publish"
+        },
+        {
+          "channel": "production",
+          "platform": "ios",
+          "sequence": 7,
+          "rolloutPercent": 100,
+          "at": "2026-12-03T16:06:28.341Z",
+          "kind": "promote"
+        },
+        {
+          "channel": "production",
+          "platform": "android",
+          "sequence": 7,
+          "rolloutPercent": 100,
+          "at": "2026-12-03T16:06:30.073Z",
+          "kind": "promote"
         }
       ]
     }
@@ -450,6 +466,22 @@
       "sequence": 6,
       "target": "1.0.3-ota.6",
       "at": "2026-12-03T14:52:58.718Z"
+    },
+    {
+      "kind": "promote",
+      "channel": "production",
+      "platform": "ios",
+      "sequence": 7,
+      "target": "1.0.3-ota.7",
+      "at": "2026-12-03T16:06:28.341Z"
+    },
+    {
+      "kind": "promote",
+      "channel": "production",
+      "platform": "android",
+      "sequence": 7,
+      "target": "1.0.3-ota.7",
+      "at": "2026-12-03T16:06:30.073Z"
     }
   ]
 }

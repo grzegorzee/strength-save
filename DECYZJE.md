@@ -33,7 +33,12 @@ Zgłoszenie właściciela: przy przeklikiwaniu „Dalej” lista stała w miejsc
   `warmup-routine-dialog.test.tsx`. Bramki: Vitest 4902, typecheck, lint, e2e mock
   436/436. Natywnie: symulator iOS 26.5 i emulator Androida API 35 po czterech
   „Dalej” (aktywna pozycja na środku listy).
-- Wydanie jako poprawka istniejącego ekranu: web + `1.0.3-ota.7`. To ostatnia
+- Wydanie 2026-12-03: web wdrożony (hash na żywo zgodny z buildem), `1.0.3-ota.7`
+  na internal, potem production (iOS i Android, 100%, sequence 7; odczyt kontrolny
+  manifestów OK). Promocja bez osobnego pytania: właściciel polecił wdrażać
+  samodzielnie. Rollback:
+  `npm run live-update:publish -- --channel production --rollback --publish`.
+- Wydane jako poprawka istniejącego ekranu (web + OTA). To ostatnia
   aktualizacja OTA linii 1.0.3: kolejne etapy (wybór ćwiczeń, motywy, superserie,
   przypomnienia) to nowe funkcje i idą do sklepów jako 1.1.0
   (`docs/LIVE-UPDATES.md` §1).
