@@ -163,6 +163,63 @@ describe('WarmupRoutineDialog (kontrolowany)', () => {
   });
 });
 
+// 2026-12-03 (zgłoszenie właściciela): „Dalej" przesuwało aktywną pozycję w dół,
+// ale lista stała w miejscu i aktywne ćwiczenie chowało się pod stopką.
+// Geometrię (wiersz w oknie listy) sprawdza e2e/warmup-autoscroll.spec.ts;
+// tu pilnujemy, KIEDY lista dostaje polecenie przewinięcia.
+describe('WarmupRoutineDialog: lista podąża za aktywną pozycją', () => {
+  const scrollTo = vi.fn();
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo');
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('app-language', 'pl');
+    flags.intervalTimers = false;
+    scrollTo.mockClear();
+    Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, writable: true, value: scrollTo });
+  });
+  afterEach(() => {
+    if (original) Object.defineProperty(Element.prototype, 'scrollTo', original);
+    else delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+  });
+
+  it('po otwarciu ustawia listę od razu, a po „Dalej" przewija płynnie do nowej aktywnej', () => {
+    const { rerender } = renderDialog();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo.mock.calls[0][0]).toMatchObject({ behavior: 'auto' });
+    expect(scrollTo.mock.contexts[0]).toBe(screen.getByTestId('warmup-list'));
+
+    rerender(dialog({ checked: new Set(['warmup.v3.cardioEasy']) }));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo.mock.calls[1][0]).toMatchObject({ behavior: 'smooth' });
+  });
+
+  it('nie rusza listy, gdy aktywna pozycja się nie zmienia (odhaczenie dalszej pozycji, zwykły rerender)', () => {
+    const { rerender } = renderDialog();
+    scrollTo.mockClear();
+    rerender(dialog());
+    rerender(dialog({ checked: new Set(['warmup.v3.armSwings']) }));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('po odhaczeniu wszystkiego nie przewija (nie ma aktywnej pozycji), a „Zakończ" zostaje', () => {
+    const { rerender } = renderDialog();
+    scrollTo.mockClear();
+    rerender(dialog({ checked: new Set(chestPlan().items.map((item) => item.key)) }));
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(screen.getByTestId('warmup-finish')).toBeTruthy();
+  });
+
+  it('opis aktywnej pozycji i stopka leżą poza przewijaną listą', () => {
+    renderDialog();
+    const list = screen.getByTestId('warmup-list');
+    expect(list.contains(screen.getByTestId('warmup-active-instruction'))).toBe(false);
+    expect(list.contains(screen.getByTestId('warmup-next'))).toBe(false);
+    expect(list.contains(screen.getByTestId('warmup-finish'))).toBe(false);
+    expect(list.querySelectorAll('[data-testid="warmup-item"]')).toHaveLength(chestPlan().items.length);
+  });
+});
+
 describe('WarmupRoutineDialog: odliczanie pozycji czasowej za flagą intervalTimers (X37)', () => {
   beforeEach(() => {
     localStorage.clear();

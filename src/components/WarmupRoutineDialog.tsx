@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -82,6 +82,30 @@ export const WarmupRoutineDialog = ({ focus, plan, open, onOpenChange, checked, 
   const activeKey = active?.key ?? null;
   useEffect(() => { setDeadline(null); }, [activeKey]);
 
+  // 2026-12-03 (zgłoszenie właściciela): lista sama podąża za aktywną pozycją.
+  // Wcześniej „Dalej" przesuwało zaznaczenie w dół, a okno stało w miejscu, więc
+  // po kilku tapnięciach aktywne ćwiczenie chowało się pod stopką. Stan zamiast
+  // refa: treść dialogu montuje się w portalu dopiero po pierwszym renderze.
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  const followedList = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!list || !activeKey) return;
+    const row = list.querySelector<HTMLElement>('[data-active="true"]');
+    if (!row) return;
+    // Pierwsze ustawienie po otwarciu jest natychmiastowe (powrót do rozgrzewki
+    // zaczyna od właściwego miejsca), kolejne płynne, żeby było widać ruch listy.
+    const firstTime = followedList.current !== list;
+    followedList.current = list;
+    const reducedMotion = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const top = Math.max(0, row.offsetTop - (list.clientHeight - row.offsetHeight) / 2);
+    if (typeof list.scrollTo === 'function') {
+      list.scrollTo({ top, behavior: firstTime || reducedMotion ? 'auto' : 'smooth' });
+    } else {
+      list.scrollTop = top;
+    }
+  }, [list, activeKey]);
+
   const itemBadge = (item: WarmupItem): string => {
     if (typeof item.durationSec === 'number') return t('warmup.v3.seconds', { n: item.durationSec });
     return item.perSide
@@ -129,12 +153,19 @@ export const WarmupRoutineDialog = ({ focus, plan, open, onOpenChange, checked, 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-md max-h-[85vh] overflow-y-auto"
+        // Kolumna: góra (tytuł, postęp, opis aktywnej pozycji) i stopka stoją w
+        // miejscu, przewija się tylko lista. Na niskich ekranach zostaje wyższy
+        // limit bazowy dialogu (pełna wysokość minus bezpieczne marginesy).
+        className="flex max-w-md flex-col gap-0 overflow-hidden p-0 [@media(min-height:700px)]:max-h-[85vh]"
         // Na siłowni telefon jest obsługiwany jedną ręką. Tap obok nie może po
         // cichu schować trwającej rozgrzewki; wyjście pozostaje jawne przez X
         // albo zawsze widoczny przycisk „Zakończ”.
         onInteractOutside={(event) => event.preventDefault()}
       >
+        {/* Góra kurczy się (i przewija) dopiero wtedy, gdy na bardzo niskim ekranie
+            zabrakłoby miejsca na choć jedną pozycję listy: lista ma dużo większy
+            współczynnik kurczenia, więc to ona oddaje miejsce pierwsza. */}
+        <div className="min-h-0 shrink space-y-4 overflow-y-auto border-b border-border/50 px-6 pb-4 pt-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Flame className="h-5 w-5 text-orange-500" />
@@ -167,8 +198,14 @@ export const WarmupRoutineDialog = ({ focus, plan, open, onOpenChange, checked, 
             <Button size="sm" variant="ghost" onClick={() => setDeadline(null)}>{t('comp.warmup.stop')}</Button>
           </div>
         )}
+        </div>
 
         {/* Szablon: tętno -> mobilność -> aktywacja (X37). */}
+        <div
+          ref={setList}
+          data-testid="warmup-list"
+          className="relative min-h-[7rem] shrink-[999] space-y-4 overflow-y-auto overscroll-contain px-6 py-4"
+        >
         {PHASES.map((phase) => {
           const items = plan.items.filter((item) => item.phase === phase);
           if (items.length === 0) return null;
@@ -180,13 +217,15 @@ export const WarmupRoutineDialog = ({ focus, plan, open, onOpenChange, checked, 
           );
         })}
 
+        </div>
+
         {/* X38: bez sekcji rampy (chip "Rozgrzewka" w karcie ćwiczenia) i bez stretchingu. */}
 
         {/* Jawne wyjście z rozgrzewki (zgłoszenie 2026-08-13: sam X nie wystarcza).
-            Sticky: widoczny też przy przescrollowanej liście. X37: "Dalej"
+            Stopka poza przewijaną listą: zawsze widoczna. X37: "Dalej"
             odhacza aktywną pozycję; przy pozycji czasowej z włączoną flagą
             najpierw odliczanie. */}
-        <div className="sticky bottom-0 -mx-6 -mb-6 mt-2 flex flex-col gap-2 border-t border-border/50 bg-background/95 p-4 backdrop-blur">
+        <div className="flex shrink-0 flex-col gap-2 border-t border-border/50 p-4">
           {active && countdownEnabled && deadline === null && typeof active.durationSec === 'number' && (
             <Button
               variant="outline"

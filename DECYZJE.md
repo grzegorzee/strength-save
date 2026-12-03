@@ -11,6 +11,33 @@
 
 ## DECYZJE
 
+### 2026-12-03: rozgrzewka sama przewija się do aktywnego ćwiczenia
+
+Zgłoszenie właściciela: przy przeklikiwaniu „Dalej” lista stała w miejscu.
+
+- **Przyczyna:** całe okno było jednym przewijanym obszarem z przyklejoną stopką,
+  a „Dalej” zmieniało tylko zaznaczenie. Od trzeciej pozycji (393×852) aktywny
+  wiersz był pod stopką; pod stopką prześwitywał też pasek listy.
+- **Zmiana:** okno jest kolumną. Tytuł, pasek postępu i opis aktywnej pozycji
+  stoją u góry, stopka („Dalej”, „Zakończ rozgrzewkę”) na dole, przewija się
+  tylko lista. Po każdej zmianie aktywnej pozycji lista płynnie ustawia ją na
+  środku (po otwarciu od razu, bez animacji; przy „ogranicz ruch” bez animacji).
+  Odhaczenie dalszej pozycji poza kolejnością niczego nie przewija.
+- **Niskie ekrany:** poniżej 700 px wysokości okno bierze bazowy limit dialogu
+  zamiast 85vh, a lista ma minimum 7rem. Przy 320×568 mieści się jedna pozycja,
+  opis i stopka zostają w całości.
+- **Niezmienione:** odhaczenia w drafcie sesji (Z162), tap w tło nie zamyka okna,
+  jawne „Zakończ rozgrzewkę”, odliczanie za flagą `intervalTimers`.
+- Testy: `e2e/warmup-autoscroll.spec.ts` (393×852 i 320×568, Chromium i WebKit:
+  czerwone przed zmianą w kroku 3 i 1), 4 nowe testy w
+  `warmup-routine-dialog.test.tsx`. Bramki: Vitest 4902, typecheck, lint, e2e mock
+  436/436. Natywnie: symulator iOS 26.5 i emulator Androida API 35 po czterech
+  „Dalej” (aktywna pozycja na środku listy).
+- Wydanie jako poprawka istniejącego ekranu: web + `1.0.3-ota.7`. To ostatnia
+  aktualizacja OTA linii 1.0.3: kolejne etapy (wybór ćwiczeń, motywy, superserie,
+  przypomnienia) to nowe funkcje i idą do sklepów jako 1.1.0
+  (`docs/LIVE-UPDATES.md` §1).
+
 ### 2026-12-03: równe dolne menu, „O aplikacji” bez kanału aktualizacji, ciaśniejsza ramka przewodnika
 
 Zgłoszenie właściciela ze zrzutami (przewodnik na iPhonie + porównanie z Whoopem).
