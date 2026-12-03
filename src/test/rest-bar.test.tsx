@@ -102,6 +102,16 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('RestBar (Z136)', () => {
+  // 2026-12-03: pasek przerwy pływa nad menu, więc stoi na tej samej tafli szkła
+  // (wcześniej nieprzezroczysty klocek obok szklanego menu).
+  it('stoi na tafli pływających pasków, jak dolne menu', () => {
+    renderBar({ seconds: 90 });
+    const bar = screen.getByTestId('rest-bar');
+    expect(bar.classList.contains('kinetic-glass-bar')).toBe(true);
+    expect(bar.className).not.toMatch(/(^|\s)bg-surface-low(\s|$)/);
+    expect(bar.className).not.toMatch(/(^|\s)shadow-/);
+  });
+
   it('pokazuje odliczanie i skraca je z upływem czasu', () => {
     renderBar({ seconds: 90 });
     expect(screen.getByTestId('rest-bar')).toHaveTextContent('1:30');

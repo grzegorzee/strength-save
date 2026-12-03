@@ -297,7 +297,7 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
       {!hideMobileNav && <div aria-hidden className="fixed inset-x-0 bottom-0 z-30 h-[calc(1.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-background to-background/0 desktop-shell:hidden" />}
 
       {!hideMobileNav && (
-        <nav ref={mobileNavRef} aria-label={t('nav.ariaMobile')} className="kinetic-glass-sheet fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 grid grid-cols-[repeat(5,minmax(min-content,1fr))] items-center rounded-3xl px-2 py-2 shadow-[0_20px_40px_rgba(0,0,0,0.45)] desktop-shell:hidden">
+        <nav ref={mobileNavRef} aria-label={t('nav.ariaMobile')} className="kinetic-glass-bar fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 grid grid-cols-[repeat(5,minmax(min-content,1fr))] items-center rounded-3xl px-2 py-2 desktop-shell:hidden">
           {/* 2026-12-03 (zgłoszenie właściciela: ikony w dolnym menu nierówno): pięć
               RÓWNYCH kolumn, więc ikony stoją w równych odstępach. Wcześniej
               (2026-09-29) szerokość szła z treści etykiety (56-80 px), bo równy

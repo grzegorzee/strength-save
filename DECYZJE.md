@@ -11,6 +11,60 @@
 
 ## DECYZJE
 
+### 2026-12-03: szkło pływających pasków (etap 3b budowy v3)
+
+Prośba właściciela: „liquid glass” w aplikacji na iOS. Zrobione teraz to, co
+da się w WebView; prawdziwe szkło systemowe idzie osobnym etapem po 1.1.0.
+
+- **Nowa tafla `.kinetic-glass-bar`** dla trzech pływających pasków: dolne
+  menu, pasek „Wstecz” i pasek przerwy. Wcześniej menu i „Wstecz” stały na
+  tafli arkuszy (90–94% krycia), więc szkła nie było widać, a pasek przerwy
+  był pełnym klockiem. Teraz góra tafli kryje 44–48%, dół 68–72% (pod
+  etykietami 11 px gęściej), tło jest rozmyte (26 px), jest ukośny połysk i
+  jasna krawędź u góry. Odcień bierze się z motywu (dwie zmienne na motyw).
+- **Czego nie da się w WebView:** załamania światła na krawędzi i reakcji na
+  ruch. To potrafi tylko natywny element iOS 26, stąd osobny etap 7 w PLAN.md
+  (natywne dolne menu). Arkusze i górny pasek zostają bez zmian: arkusz leży
+  na przyciemnieniu, więc szkła i tak nie widać, a ma być czytelny.
+- **Zabezpieczenia czytelności:** gdy przeglądarka nie umie rozmyć tła albo w
+  systemie włączono „Zmniejsz przezroczystość”, tafla kryje w pełni
+  (`@supports not (backdrop-filter)`, `prefers-reduced-transparency`).
+- **Cień paska jest w klasie tafli**, nie w klasie narzędziowej `shadow-[…]`
+  (ta nadpisałaby połysk krawędzi). Pilnuje tego `glass-bar.test.tsx`.
+- **Pułapka przy zrzutach:** domyślny Chromium z Playwrighta (headless shell)
+  rysuje rozmycie programowo i zostawia pod szkłem ostry „duch” tekstu.
+  Pełny Chromium (`channel: 'chromium'`), symulator iOS i emulator Androida
+  rozmywają poprawnie. WebKit z Playwrighta nie rysuje rozmycia wcale.
+- Bramki: Vitest 5038, typecheck, lint (0 błędów), e2e mock 447/447, budżet
+  paczki bez zmian. Natywnie: symulator iOS 26.5 i emulator Androida API 35
+  (trening z paskiem przerwy w Onyksie, Papierze i Żarze, „Wstecz” w Papierze,
+  „Dzisiaj” w Północy).
+
+### 2026-12-03: słownik języka ładowany na żądanie (etap 3a budowy v3)
+
+Po motywach paczka startowa przekroczyła budżet o 240 B (1 536 240 przy limicie
+1 536 000). Limit zostaje; zamiast niego z paczki startowej wyszedł drugi język.
+
+- **Na start pobiera się tylko słownik aktywnego języka** (osobny plik `pl-*.js`
+  albo `en-*.js`). Drugi dociąga się przy zmianie języka; do tego czasu ekran
+  zostaje w starym języku, a wybór jest już zapisany.
+- **Pierwszy render czeka na słownik** (`src/main.tsx`). Gdy pobranie się nie
+  uda, aplikacja próbuje drugiego języka, a w ostateczności renderuje mimo to
+  (klucze zamiast tekstów są lepsze niż pusty ekran). W aplikacjach natywnych
+  i w PWA oba pliki są lokalnie, więc start offline działa jak dotąd.
+- **Budżet liczy uczciwie:** `scripts/check-bundle-budget.mjs` dolicza do
+  paczki startowej większy z dwóch słowników i pada, gdy żadnego nie znajdzie.
+  Wynik: 1 386 890 B przy limicie 1 536 000.
+- **Testy e2e czekają na pierwszy render** (`e2e/helpers.ts`,
+  `batch-save.spec.ts`): pusty `#root` przez chwilę po starcie jest teraz
+  poprawnym stanem, a nie błędem.
+- Testy jednostkowe rejestrują oba słowniki w `src/test/setup.ts`; samo
+  ładowanie na żądanie pilnuje `i18n-lazy-locale.test.tsx`.
+- Sprawdzone na paczce produkcyjnej (Chromium i WebKit): start w PL i w EN
+  pobiera jeden słownik, zmiana języka dociąga drugi, po odświeżeniu znów
+  jeden. Natywnie: prawdziwa paczka startuje na symulatorze iOS i emulatorze
+  Androida (ekran logowania), a w trybie demo oba języki.
+
 ### 2026-12-03: motywy (etap 3 budowy v3)
 
 Profil → „Wygląd”: pięć motywów (Onyks, Karbon, Północ, Żar, Papier) nad
