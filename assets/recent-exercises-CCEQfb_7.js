@@ -1,0 +1,1 @@
+const d=(a,i=12)=>{var c,r;const m=a.filter(e=>e.completed).sort((e,s)=>s.date.localeCompare(e.date)),t=[],n=new Set;for(const e of m)for(const s of e.exercises??[]){const o=(c=s.name)==null?void 0:c.trim();if(!(!o||n.has(o))&&(r=s.sets)!=null&&r.some(f=>f.completed)&&(n.add(o),t.push(o),t.length>=i))return t}return t};export{d as g};
