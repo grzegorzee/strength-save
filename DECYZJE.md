@@ -27,6 +27,11 @@ Zgłoszenie właściciela ze zrzutami (przewodnik na iPhonie + porównanie z Who
 - **Przewodnik:** ramka podświetlenia wchodziła na sąsiednie elementy (ptaszek
   serii przy polach, aktywna pigułka sąsiedniej zakładki). `CUTOUT_GAP` 6 → 4 px,
   poświata 22 → 10 px; razem z równymi kolumnami ramka zakładki nie dotyka sąsiada.
+- Wydanie 2026-12-03: web wdrożony, `1.0.3-ota.6` na internal, potem promocja na
+  production (iOS i Android, 100%, sequence 6) po potwierdzeniu właściciela.
+  Weryfikacja natywna: symulator iOS 26.5 i emulator Androida API 35 (Historia,
+  Profil: pięć równych zakładek). Rollback:
+  `npm run live-update:publish -- --channel production --rollback --publish`.
 - Nie ruszane (do decyzji): licznik kroków przewodnika zeruje się cztery razy
   („1 z 2”, „1 z 3”, „2 z 4”); toast po próbnej wysyłce maila znika po 5 s
   (na zrzutach z e2e wisiał przez zamrożony zegar testu, to nie błąd produktu).
