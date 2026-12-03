@@ -11,6 +11,44 @@
 
 ## DECYZJE
 
+### 2026-12-03: natywne dolne menu iOS z Liquid Glass (w iOS 1.1.0, build 156)
+
+Prośba właściciela („a da się liquid glass dorzucić do aplikacji na iOS?”, „jak tak to
+to zrób”). Prawdziwy Liquid Glass działa tylko na natywnych elementach iOS 26; szkło
+z etapu 3b to rozmycie w CSS i zostaje tam, gdzie natywnego paska nie ma.
+- **Jak:** lokalny plugin Capacitora `NativeTabBar` (`ios/App/App/NativeTabBarPlugin.swift`)
+  kładzie systemowy `UITabBar` nad WKWebView. Pasek nie nawiguje sam: wysyła zdarzenie
+  `select`, trasę zmienia React Router. Zakładki, język, motyw jasny/ciemny i kolor
+  przewodni ustawia aplikacja (`src/lib/native-tab-bar.ts`, `src/hooks/useNativeTabBar.ts`).
+  Ikony to te same rysunki lucide co w menu z WebView, jako zasoby wektorowe.
+- **Menu z WebView zostaje jako rezerwa** (niewidoczne pod paskiem natywnym) i wraca
+  w każdej chwili, gdy pasek natywny musi zniknąć: arkusz, dialog albo przewodnik nad
+  menu (test „czy coś zasłania menu” po środku każdej zakładki), ekran bez menu, błąd
+  konfiguracji, przeładowanie strony (plugin sam chowa pasek, gdy WebView zaczyna ładować).
+  Android, web, iPad i iOS < 26 nie zmieniają się wcale: plugin zgłasza brak wsparcia.
+- **Start bez mignięcia:** telefon, który już pokazał pasek natywny, chowa menu z WebView
+  od pierwszej klatki; jeśli pasek nie przyjdzie w 1,5 s, menu z WebView wraca.
+- **Tafla stoi dokładnie w miejscu menu z WebView** (rama `UITabBar` 9 pt pod bezpiecznym
+  marginesem), a dotyk poza taflą przechodzi do strony (`PassthroughTabBar`).
+- **Do którego wydania:** build 156 nie trafił do Apple (blokada umowy), więc menu wchodzi
+  do iOS 1.1.0 (156) bez zmiany numeru. Android 1.1.0 (60) jest już w Google Play i się
+  nie zmienia. Baseline OTA `ios-1.1.0-156` zapisany od nowa (odcisk `851a5e7c7eb9`,
+  wcześniej `4b4747c2a8ad`); `android-1.1.0-60` bez zmian. Starsze iOS (1.0.3) dostają ten
+  sam kod web i zostają przy menu z WebView, bo nie mają pluginu.
+- **IPA przebudowany:** 1.1.0 / 156, 25 840 566 B, sha `1b25e602…457d50` (zastępuje
+  `53411b29…4ffab3` z wpisu niżej). Sprawdzone w paczce: wersja i build, symbol pluginu,
+  pięć ikon w `Assets.car`, zasoby web równe `dist`, podpis zespołu.
+- **Sprawdzone:** Vitest 5128 (30 nowych), Functions 979, typecheck, lint (0 błędów), e2e
+  mock 454/454, budżet paczki 1 388 709 B. Symulator iPhone 17 Pro, iOS 26.5: szklana
+  kapsuła z soczewką zaznaczenia, dotyk zmienia ekran, zaznaczenie idzie za trasą (żadne
+  w treningu), pasek znika pod arkuszem i wraca, zmiana motywu, koloru i języka, motywy
+  Onyks, Papier, Żar, Karbon, Północ, przeładowanie strony.
+- **Nie sprawdzone:** fizyczny iPhone, VoiceOver, powiększony tekst (Dynamic Type),
+  przewodnik pierwszego uruchomienia na ekranie (kryje go logika zasłonięcia i testy).
+  iPad świadomie wyłączony do czasu sprawdzenia.
+Do zrobienia: po akceptacji umowy Apple upload tego IPA, TestFlight i App Review (wpis niżej);
+test na telefonie właściciela.
+
 ### 2026-12-03: wydanie 1.1.0 (iOS 156, Android 60): Android w Google Play, iOS czeka na umowę Apple
 
 Decyzja właściciela: „jak skończysz, wdrażaj od razu na proda” (wcześniej: „puszczaj od
