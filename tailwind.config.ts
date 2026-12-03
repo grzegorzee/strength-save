@@ -123,6 +123,24 @@ export default {
           DEFAULT: "hsl(var(--destructive-text))",
           foreground: "hsl(var(--destructive-foreground))",
         },
+        // Motywy (2026-12-03): --accent to drugi zapis tego samego akcentu, więc
+        // jako tekst idzie tą samą czytelną drogą co text-primary.
+        accent: {
+          DEFAULT: "hsl(var(--primary-text))",
+          foreground: "hsl(var(--accent-foreground))",
+        },
+      },
+      // Motywy (2026-12-03): akcent jako cienka linia (obrys, pierścień) idzie
+      // przez --primary-line. W ciemnych motywach to dokładnie --primary; jasny
+      // motyw podmienia go na przyciemniony wariant, żeby obrys nie znikał.
+      borderColor: {
+        primary: { DEFAULT: "hsl(var(--primary-line))" },
+      },
+      ringColor: {
+        primary: { DEFAULT: "hsl(var(--primary-line))" },
+      },
+      outlineColor: {
+        primary: { DEFAULT: "hsl(var(--primary-line))" },
       },
       borderRadius: {
         xl: "1.5rem",

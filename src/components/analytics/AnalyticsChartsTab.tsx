@@ -377,7 +377,7 @@ const AnalyticsChartsTab = () => {
                 <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" allowDecimals={false} domain={[0, 'auto']} width={28} {...axisProps} />
                 <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--primary) / 0.08)' }} />
                 <ReferenceLine y={3} stroke="hsl(var(--chart-2))" strokeDasharray="4 4" label={{ value: t('analytics.chart.goal3'), position: 'right', fontSize: 11, fill: 'hsl(var(--chart-2))' }} />
-                <Bar dataKey="count" name={t('analytics.subtab.workouts')} fill="url(#grad-workouts)" stroke="hsl(var(--primary))" strokeWidth={1} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="count" name={t('analytics.subtab.workouts')} fill="url(#grad-workouts)" stroke="hsl(var(--primary-line))" strokeWidth={1} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
             <StatSummary items={[
@@ -397,7 +397,7 @@ const AnalyticsChartsTab = () => {
                     <YAxis yAxisId="min" tick={{ fontSize: 11 }} className="fill-muted-foreground" width={30} {...axisProps} />
                     <YAxis yAxisId="density" orientation="right" tick={{ fontSize: 11 }} className="fill-muted-foreground" width={34} {...axisProps} />
                     <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'hsl(var(--primary) / 0.08)' }} />
-                    <Bar yAxisId="min" dataKey="avgMinutes" name={t('analytics.avgMinutes')} fill="hsl(var(--primary) / 0.35)" stroke="hsl(var(--primary))" strokeWidth={1} radius={[6, 6, 0, 0]} />
+                    <Bar yAxisId="min" dataKey="avgMinutes" name={t('analytics.avgMinutes')} fill="hsl(var(--primary) / 0.35)" stroke="hsl(var(--primary-line))" strokeWidth={1} radius={[6, 6, 0, 0]} />
                     <Line yAxisId="density" type="monotone" dataKey="densityKgPerMin" name={t('analytics.density', { unit })} stroke="hsl(var(--chart-2))" strokeWidth={2} dot={{ r: 3 }} />
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -455,7 +455,7 @@ const AnalyticsChartsTab = () => {
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} className="fill-muted-foreground" interval={Math.max(0, Math.floor(tonnageData.chartData.length / 6) - 1)} {...axisProps} />
                   <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" unit={` ${unit}`} {...axisProps} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(value: number) => [`${value} ${unit}`, t('analytics.stat.tonnage')]} />
-                  <Area type="monotone" dataKey="tonnage" stroke="hsl(var(--primary))" fill="url(#grad-tonnage)" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />
+                  <Area type="monotone" dataKey="tonnage" stroke="hsl(var(--primary-line))" fill="url(#grad-tonnage)" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -482,7 +482,7 @@ const AnalyticsChartsTab = () => {
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} className="fill-muted-foreground" interval={Math.max(0, Math.floor(weightData.chartData.length / 6) - 1)} {...axisProps} />
                   <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" unit={` ${unit}`} domain={['dataMin - 1', 'dataMax + 1']} {...axisProps} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(value: number) => [`${value} ${unit}`, t('analytics.subtab.weight')]} />
-                  <Area type="monotone" dataKey="weight" stroke="hsl(var(--primary))" fill="url(#grad-weight)" strokeWidth={2.5} dot={{ r: 3, fill: 'hsl(var(--primary))', strokeWidth: 0 }} activeDot={{ r: 5 }} />
+                  <Area type="monotone" dataKey="weight" stroke="hsl(var(--primary-line))" fill="url(#grad-weight)" strokeWidth={2.5} dot={{ r: 3, fill: 'hsl(var(--primary))', strokeWidth: 0 }} activeDot={{ r: 5 }} />
                 </AreaChart>
               </ResponsiveContainer>
               <StatSummary items={[
@@ -580,7 +580,7 @@ const AnalyticsChartsTab = () => {
                           <XAxis dataKey="date" tick={{ fontSize: 11 }} className="fill-muted-foreground" {...axisProps} />
                           <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" unit={ex.isBodyweight ? ' rp' : ` ${unit}`} width={45} {...axisProps} />
                           <Tooltip contentStyle={tooltipStyle} />
-                          <Area type="monotone" dataKey="value" stroke="hsl(var(--primary))" fill={`url(#grad-ex-${ex.id})`} strokeWidth={2} dot={{ r: 2, fill: 'hsl(var(--primary))', strokeWidth: 0 }} connectNulls />
+                          <Area type="monotone" dataKey="value" stroke="hsl(var(--primary-line))" fill={`url(#grad-ex-${ex.id})`} strokeWidth={2} dot={{ r: 2, fill: 'hsl(var(--primary))', strokeWidth: 0 }} connectNulls />
                         </AreaChart>
                       </ResponsiveContainer>
                     ) : (

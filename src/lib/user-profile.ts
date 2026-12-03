@@ -113,6 +113,8 @@ export interface UserProfile {
     warmupPrompt?: boolean;
     /** F-T2: id koloru przewodniego (accent-theme); brak = limonka. */
     accentColor?: string;
+    /** Motyw (tło i karty), id z APP_THEMES; brak = Onyks. */
+    appTheme?: string;
     /** PaletteThemeV2: addytywnie obok accentColor dla nowych klientów. */
     paletteTheme?: PaletteThemeV2;
     /** Optymistyczna rewizja wyboru palety między urządzeniami. */

@@ -11,14 +11,17 @@ import { installFirestoreCrashGuard } from "./lib/firestore-crash-guard";
 import { installResumeRepaint } from "./lib/resume-repaint";
 import { markStartup } from "./lib/startup-performance";
 import { applyStoredAccent } from "./lib/accent-theme";
+import { applyStoredAppTheme, getActiveNativeChrome } from "./lib/app-theme";
 import { installSystemTextZoom } from "./lib/system-text-zoom";
 
-// F-T2: kolor przewodni z localStorage PRZED pierwszym renderem (bez mrugnięcia).
+// Motyw i kolor przewodni z localStorage PRZED pierwszym renderem (bez mrugnięcia).
+// Motyw pierwszy: akcent przelicza się pod jego powierzchnię.
+applyStoredAppTheme();
 applyStoredAccent();
 installFirestoreCrashGuard(() => window.location.reload());
 installResumeRepaint();
 installSystemTextZoom();
-void setupNativeUI();
+void setupNativeUI(getActiveNativeChrome());
 initKeyboardInset();
 void configurePurchases();
 

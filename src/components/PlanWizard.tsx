@@ -322,7 +322,7 @@ export const PlanWizard = ({ showWelcome, trialNotice, legalConsent, showMarketi
       }}
       className={cn(
         'h-11 w-11 shrink-0 touch-manipulation rounded-full transition-transform active:scale-95',
-        accentId === accent.id && 'ring-2 ring-white ring-offset-2 ring-offset-background',
+        accentId === accent.id && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
       )}
       style={{ backgroundColor: accent.hex }}
     />
@@ -814,7 +814,7 @@ export const PlanWizard = ({ showWelcome, trialNotice, legalConsent, showMarketi
                         aria-label={localizeDayName(w.long, lang)}
                         aria-pressed={on}
                         onClick={() => toggleDay(w.value)}
-                        className={cn('h-11 min-w-0 w-full rounded-xl font-bold text-sm transition-colors', on ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground')}
+                        className={cn('h-11 min-w-0 w-full rounded-xl font-bold text-sm transition-colors', on ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground')}
                       >
                         {localizeWeekdayShort(w.short, lang).slice(0, 1)}
                       </button>

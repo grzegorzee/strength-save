@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -69,10 +70,13 @@ const App = () => {
   useEffect(() => {
     hideNativeSplashWhenReady();
   }, []);
+  // Motyw wybiera user (Profil → Wygląd); next-themes pilnuje tylko klasy
+  // dark/light zgodnej z tym wyborem.
+  const appTheme = useAppTheme();
 
   return (
     <ErrorBoundary>
-      <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme="dark">
+      <ThemeProvider attribute="class" defaultTheme="dark" forcedTheme={appTheme.light ? 'light' : 'dark'}>
         <LanguageProvider>
           <QueryClientProvider client={queryClient}>
             <TooltipProvider>

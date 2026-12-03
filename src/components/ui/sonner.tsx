@@ -4,7 +4,9 @@ import { Toaster as Sonner, toast } from "sonner";
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
+  // forcedTheme = motyw wybrany w Profilu (jasny Papier albo ciemne).
+  const { theme: storedTheme = "system", forcedTheme } = useTheme();
+  const theme = forcedTheme ?? storedTheme;
 
   return (
     <Sonner

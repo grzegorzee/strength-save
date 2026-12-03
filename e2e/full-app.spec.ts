@@ -421,7 +421,8 @@ test.describe('Settings (X35b: sekcje w Profilu)', () => {
       headings.map((h) => (h.querySelector('[data-section-label]') ?? h).textContent?.trim()));
     expect(labels).toEqual([
       // 2026-09-06: Pomiary ciała to pozycja Profilu bezpośrednio pod kolorem przewodnim.
-      'Kolor przewodni aplikacji', 'Pomiary ciała', 'Trening', 'Timer i przerwy',
+      // 2026-12-03: wiersz koloru nazywa się „Wygląd” (motyw + kolor przewodni).
+      'Wygląd', 'Pomiary ciała', 'Trening', 'Timer i przerwy',
       'Urządzenia i połączenia', 'Powiadomienia', 'Subskrypcja', 'Twoje dane',
       'Konto i pomoc',
     ]);

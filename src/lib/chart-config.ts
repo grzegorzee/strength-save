@@ -14,7 +14,8 @@ export const axisProps = {
 } as const;
 
 export const CHART_COLORS = [
-  'hsl(var(--primary))',
+  // Linia serii: na jasnym motywie przyciemniony wariant akcentu (--primary-line).
+  'hsl(var(--primary-line))',
   'hsl(var(--chart-2))',
   'hsl(var(--chart-3))',
   'hsl(var(--chart-4))',

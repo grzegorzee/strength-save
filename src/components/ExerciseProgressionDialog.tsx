@@ -141,7 +141,7 @@ export const ExerciseProgressionDialog = ({ exerciseId, exerciseName, open, onOp
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} className="fill-muted-foreground" />
                 <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Line type="monotone" dataKey={trackedLabel} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey={trackedLabel} stroke="hsl(var(--primary-line))" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
@@ -202,12 +202,12 @@ export const ExerciseProgressionDialog = ({ exerciseId, exerciseName, open, onOp
               <Legend wrapperStyle={{ fontSize: '11px' }} />
               {isBodyweight ? (
                 <>
-                  <Line type="monotone" dataKey={labelMaxReps} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey={labelMaxReps} stroke="hsl(var(--primary-line))" strokeWidth={2} dot={{ r: 3 }} />
                   <Line type="monotone" dataKey={labelTotalReps} stroke="hsl(var(--chart-2))" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 2 }} />
                 </>
               ) : (
                 <>
-                  <Line type="monotone" dataKey="1RM" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="1RM" stroke="hsl(var(--primary-line))" strokeWidth={2} dot={{ r: 3 }} />
                   <Line type="monotone" dataKey={labelMaxKg} stroke="hsl(var(--chart-2))" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 2 }} />
                 </>
               )}
@@ -219,7 +219,7 @@ export const ExerciseProgressionDialog = ({ exerciseId, exerciseName, open, onOp
         {metricHistory.length >= 2 && (
           <div className="grid grid-cols-3 gap-2">
             {([
-              { key: 'rpe' as const, labelKey: 'card.rpe' as const, color: 'hsl(var(--primary))' },
+              { key: 'rpe' as const, labelKey: 'card.rpe' as const, color: 'hsl(var(--primary-line))' },
               { key: 'pain' as const, labelKey: 'card.pain' as const, color: 'hsl(var(--destructive))' },
               { key: 'quality' as const, labelKey: 'card.quality' as const, color: 'hsl(var(--chart-2))' },
             ]).map((s) => {

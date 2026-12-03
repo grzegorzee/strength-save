@@ -58,6 +58,14 @@ const STORAGE_KEY = 'ss-accent-color';
 const PALETTE_STORAGE_KEY = 'ss-palette-theme-v2';
 const THEME_OWNER_KEY = 'ss-theme-owner-v1';
 
+// Motyw (app-theme) rejestruje tu swój reset: zmiana konta na telefonie czyści
+// cały zapamiętany wygląd, nie tylko kolor. Rejestr zamiast importu, bo to
+// app-theme zależy od tego modułu, nie odwrotnie.
+let themeOwnerResetHandler: (() => void) | null = null;
+export const setThemeOwnerResetHandler = (handler: (() => void) | null): void => {
+  themeOwnerResetHandler = handler;
+};
+
 // Wsteczna kompatybilność (plan I): stare id zapisane u userów (localStorage
 // + users/{uid}.preferences.accentColor) mapują na najbliższy nowy kolor.
 const LEGACY_ACCENT_ALIASES: Record<string, string> = {
@@ -187,35 +195,57 @@ const hslPartsToChannels = (h: number, s: number, l: number): [number, number, n
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
 };
 
+/**
+ * Powierzchnia, na której akcent ma być czytelny. Ustawia ją motyw
+ * (src/lib/app-theme.ts); bez motywu = Onyks.
+ */
+export interface AccentSurface {
+  light: boolean;
+  /** Kanały sRGB tokenu --surface-low. */
+  surfaceLow: readonly [number, number, number];
+}
+
 // --surface-low w dark (0 0% 7.5%) = kanał 19; kompozycja alfy /15 w sRGB,
 // dokładnie jak przeglądarka składa bg-primary/15 nad powierzchnią.
-const SURFACE_LOW_CHANNEL = 19;
+const ONYX_SURFACE: AccentSurface = { light: false, surfaceLow: [19, 19, 19] };
+let accentSurface: AccentSurface = ONYX_SURFACE;
 
-const ringHslForDarkSurface = (hex: string): string => {
+export const setAccentSurface = (surface: AccentSurface | null): void => {
+  accentSurface = surface ?? ONYX_SURFACE;
+};
+
+const contrastOf = (first: number, second: number): number => {
+  const [lighter, darker] = first > second ? [first, second] : [second, first];
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+// Na ciemnej powierzchni kolor rozjaśniamy, na jasnej przyciemniamy, aż będzie
+// czytelny. Odcień i nasycenie zostają, więc to nadal kolor wybrany przez usera.
+const shiftLightnessUntil = (start: number, isEnough: (lightness: number) => boolean): number => {
+  const step = accentSurface.light ? -1 : 1;
+  const limit = accentSurface.light ? 8 : 92;
+  let lightness = start;
+  while ((step > 0 ? lightness < limit : lightness > limit) && !isEnough(lightness)) lightness += step;
+  return lightness;
+};
+
+const ringHslForSurface = (hex: string): string => {
   const { h, s, l } = hexToHslParts(hex);
-  const backgroundLum = channelsLuminance([SURFACE_LOW_CHANNEL, SURFACE_LOW_CHANNEL, SURFACE_LOW_CHANNEL]);
-  const hasNonTextContrast = (lightness: number): boolean => {
-    const ringLum = channelsLuminance(hslPartsToChannels(h, s, lightness));
-    const [lighter, darker] = [ringLum, backgroundLum].sort((a, b) => b - a);
-    return (lighter + 0.05) / (darker + 0.05) >= 3.1;
-  };
-  if (hasNonTextContrast(l)) return `${h} ${s}% ${l}%`;
-  let lightness = l;
-  while (lightness < 92 && !hasNonTextContrast(lightness)) lightness += 1;
+  const backgroundLum = channelsLuminance([...accentSurface.surfaceLow] as [number, number, number]);
+  const lightness = shiftLightnessUntil(l, (candidate) =>
+    contrastOf(channelsLuminance(hslPartsToChannels(h, s, candidate)), backgroundLum) >= 3.1);
   return `${h} ${s}% ${lightness}%`;
 };
 
 const readableTextHsl = (hex: string): string => {
   const { h, s, l } = hexToHslParts(hex);
   const accent = hexChannels(hex);
-  const tintBg = accent.map((c) => Math.round(0.15 * c + 0.85 * SURFACE_LOW_CHANNEL)) as [number, number, number];
+  const tintBg = accent.map((c, index) => Math.round(0.15 * c + 0.85 * accentSurface.surfaceLow[index])) as [number, number, number];
+  // Na jasnym motywie ten sam tekst stoi też na białej karcie; tint jest od niej
+  // ciemniejszy, więc to on jest trudniejszym tłem. Na ciemnym odwrotnie.
   const bgLum = channelsLuminance(tintBg);
-  let lightness = l;
-  while (lightness < 92) {
-    const lum = channelsLuminance(hslPartsToChannels(h, s, lightness));
-    if ((lum + 0.05) / (bgLum + 0.05) >= 4.6) break;
-    lightness += 1;
-  }
+  const lightness = shiftLightnessUntil(l, (candidate) =>
+    contrastOf(channelsLuminance(hslPartsToChannels(h, s, candidate)), bgLum) >= 4.6);
   return `${h} ${s}% ${lightness}%`;
 };
 
@@ -294,6 +324,7 @@ export const claimStoredThemeOwner = (uid: string): 'claimed' | 'same' | 'reset'
       localStorage.removeItem(PALETTE_STORAGE_KEY);
       localStorage.setItem(THEME_OWNER_KEY, normalizedUid);
       applyAccent(DEFAULT_ACCENT_ID);
+      themeOwnerResetHandler?.();
       return 'reset';
     }
     localStorage.setItem(THEME_OWNER_KEY, normalizedUid);
@@ -324,7 +355,9 @@ export const applyAccent = (id: string): AccentTheme => {
   const accent = getAccentById(id);
   const root = document.documentElement;
   clearAppliedPaletteRuntime();
-  if (accent.id === DEFAULT_ACCENT_ID) {
+  // Limonka na ciemnym tle jest czytelna bez poprawek: zostają czyste tokeny.
+  // Jasny motyw wymaga przeliczenia tekstu i obrysu także dla limonki.
+  if (accent.id === DEFAULT_ACCENT_ID && !accentSurface.light) {
     root.style.removeProperty('--primary');
     root.style.removeProperty('--primary-light');
     root.style.removeProperty('--primary-text');
@@ -337,7 +370,7 @@ export const applyAccent = (id: string): AccentTheme => {
     root.style.setProperty('--primary', accent.hsl);
     // Dowolny custom HEX może zlać się z ciemną powierzchnią. Fill pozostaje
     // wyborem usera, ale focus ring dostaje wariant tego samego hue >= 3:1.
-    root.style.setProperty('--ring', ringHslForDarkSurface(accent.hex));
+    root.style.setProperty('--ring', ringHslForSurface(accent.hex));
     // Audyt akcentu (2026-08-20): --accent to w tej apce drugi zapis TEGO SAMEGO
     // akcentu (chipy filtrów Kinetic, badge secondary, nagłówki text-accent,
     // hover ghost/outline). Bez nadpisania zostawał limonkowy.
@@ -356,10 +389,19 @@ export const applyAccent = (id: string): AccentTheme => {
     } else {
       root.style.setProperty('--primary-foreground', '0 0% 0%');
       root.style.setProperty('--accent-foreground', '0 0% 0%');
-      root.style.setProperty('--primary-light', accent.lightHsl);
-      root.style.removeProperty('--primary-text');
+      if (accentSurface.light) {
+        // Prawie biały kraniec gradientu znikał na jasnym tle; jaśniejszy o
+        // kilka punktów zostawia przyciskowi wyraźną krawędź.
+        const { h, s, l } = hexToHslParts(accent.hex);
+        root.style.setProperty('--primary-light', `${h} ${s}% ${Math.min(75, l + 10)}%`);
+        root.style.setProperty('--primary-text', readableTextHsl(accent.hex));
+      } else {
+        root.style.setProperty('--primary-light', accent.lightHsl);
+        root.style.removeProperty('--primary-text');
+      }
     }
-    root.dataset.accent = accent.id;
+    if (accent.id === DEFAULT_ACCENT_ID) delete root.dataset.accent;
+    else root.dataset.accent = accent.id;
   }
   return accent;
 };

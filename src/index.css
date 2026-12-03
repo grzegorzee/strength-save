@@ -110,6 +110,10 @@ All colors MUST be HSL.
        się z tego tokenu; domyślnie = --primary, przy ciemnych akcentach
        applyAccent podbija jasność do >= 4.5:1 na ciemnych powierzchniach. */
     --primary-text: var(--primary);
+    /* Motywy (2026-12-03): akcent jako CIENKA LINIA (obrys, pierścień, linia
+       wykresu). Na ciemnym tle = --primary; jasny motyw podmienia na
+       przyciemniony wariant, bo limonkowa kreska na bieli znika. */
+    --primary-line: var(--primary);
     --outline-variant: 214 20% 80%;
 
     /* A4 (X70): kolory wspierające palety (role: support-a = dane,
@@ -122,6 +126,9 @@ All colors MUST be HSL.
     --palette-support-b-foreground: var(--primary-foreground);
   }
 
+  /* Onyks = domyślny motyw. Drugi selektor pozwala narysować jego podgląd na
+     kaflu wyboru także wtedy, gdy aktywny jest inny motyw. */
+  [data-theme="onyks"],
   .dark {
     --background: 0 0% 5.5%;
     --foreground: 73 100% 96%;
@@ -182,6 +189,7 @@ All colors MUST be HSL.
     --surface-high: 0 0% 12.5%;      /* karty interaktywne */
     --surface-highest: 0 0% 15%;     /* #262626 top-level / chip nieaktywny */
     --primary-light: 73 100% 89%;    /* #f4ffc9 górny kolor "forged" gradientu */
+    --primary-line: var(--primary);
     --outline-variant: 60 2% 28%;    /* #484847 ghost border (używać @ ~15%) */
 
     /* ExerciseCard v3 — dark mode */
@@ -196,6 +204,193 @@ All colors MUST be HSL.
     --palette-support-b: var(--primary);
     --palette-support-a-foreground: var(--primary-foreground);
     --palette-support-b-foreground: var(--primary-foreground);
+  }
+
+  /* MOTYWY (2026-12-03, propozycja v3). Motyw zmienia tło, karty i tekst; kolor
+     przewodni (--primary i pochodne) zostaje wyborem usera i nakłada go
+     accent-theme.ts. Selektory celowo bez :root/html: ten sam blok rysuje też
+     podgląd motywu na kaflu w Profilu. Kontrast i komplet tokenów pilnuje
+     src/test/app-theme-tokens.test.ts. */
+
+  /* Motyw Karbon: grafit z niebieskim odcieniem. */
+  .dark[data-theme="karbon"] {
+    --background: 210 22% 8.5%;
+    --foreground: 210 40% 97%;
+    --card: 210 18% 12%;
+    --card-foreground: 210 40% 97%;
+    --popover: 210 18% 12%;
+    --popover-foreground: 210 40% 97%;
+    --secondary: 210 16% 19%;
+    --muted: 210 17% 15%;
+    --muted-foreground: 210 12% 66%;
+    --border: 210 15% 24%;
+    --input: 210 26% 7%;
+    --sidebar-background: 210 22% 9%;
+    --sidebar-foreground: 210 40% 97%;
+    --sidebar-accent: 210 17% 15%;
+    --sidebar-accent-foreground: 210 40% 97%;
+    --sidebar-border: 210 16% 19%;
+    --surface: 210 22% 8.5%;
+    --surface-lowest: 210 28% 5.5%;
+    --surface-low: 210 20% 11%;
+    --surface-container: 210 18% 13.5%;
+    --surface-high: 210 17% 16.5%;
+    --surface-highest: 210 16% 20.5%;
+    --outline-variant: 210 10% 35%;
+    --ec-set-number: 210 20% 31%;
+    --ec-delete: 210 12% 46%;
+    --canvas-top: 210 26% 12.5%;
+    --canvas-bottom: 212 30% 5.5%;
+  }
+
+  /* Motyw Północ: granat. */
+  .dark[data-theme="polnoc"] {
+    --background: 226 40% 8.5%;
+    --foreground: 224 60% 97%;
+    --card: 226 36% 12%;
+    --card-foreground: 224 60% 97%;
+    --popover: 226 36% 12%;
+    --popover-foreground: 224 60% 97%;
+    --secondary: 226 34% 19%;
+    --muted: 226 35% 15%;
+    --muted-foreground: 226 30% 66%;
+    --border: 226 33% 24%;
+    --input: 226 44% 7%;
+    --sidebar-background: 226 40% 9%;
+    --sidebar-foreground: 224 60% 97%;
+    --sidebar-accent: 226 35% 15%;
+    --sidebar-accent-foreground: 224 60% 97%;
+    --sidebar-border: 226 34% 19%;
+    --surface: 226 40% 8.5%;
+    --surface-lowest: 226 46% 5.5%;
+    --surface-low: 226 38% 11%;
+    --surface-container: 226 36% 13.5%;
+    --surface-high: 226 35% 16.5%;
+    --surface-highest: 226 34% 20.5%;
+    --outline-variant: 226 28% 35%;
+    --ec-set-number: 226 38% 31%;
+    --ec-delete: 226 30% 46%;
+    --canvas-top: 226 44% 13%;
+    --canvas-bottom: 228 50% 5%;
+  }
+
+  /* Motyw Żar: ciepły brąz. */
+  .dark[data-theme="zar"] {
+    --background: 22 22% 8.5%;
+    --foreground: 36 60% 96%;
+    --card: 22 18% 12%;
+    --card-foreground: 36 60% 96%;
+    --popover: 22 18% 12%;
+    --popover-foreground: 36 60% 96%;
+    --secondary: 22 16% 19%;
+    --muted: 22 17% 15%;
+    --muted-foreground: 22 12% 66%;
+    --border: 22 15% 24%;
+    --input: 22 26% 7%;
+    --sidebar-background: 22 22% 9%;
+    --sidebar-foreground: 36 60% 96%;
+    --sidebar-accent: 22 17% 15%;
+    --sidebar-accent-foreground: 36 60% 96%;
+    --sidebar-border: 22 16% 19%;
+    --surface: 22 22% 8.5%;
+    --surface-lowest: 22 28% 5.5%;
+    --surface-low: 22 20% 11%;
+    --surface-container: 22 18% 13.5%;
+    --surface-high: 22 17% 16.5%;
+    --surface-highest: 22 16% 20.5%;
+    --outline-variant: 22 10% 35%;
+    --ec-set-number: 22 20% 31%;
+    --ec-delete: 22 12% 46%;
+    --canvas-top: 22 26% 11.5%;
+    --canvas-bottom: 20 30% 4.5%;
+  }
+
+  /* Motyw Papier: jedyny jasny. Ma komplet tokenów, bo jego podgląd bywa
+     rysowany wewnątrz ciemnego motywu i nie może niczego po nim dziedziczyć. */
+  [data-theme="papier"] {
+    --background: 40 26% 95.5%;
+    --foreground: 222 32% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 32% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 32% 12%;
+    --primary: 73 97% 56%;
+    --primary-foreground: 0 0% 6%;
+    --primary-light: 73 97% 66%;
+    --primary-text: 73 97% 22%;
+    --primary-line: var(--primary-text);
+    --secondary: 40 16% 88%;
+    --secondary-foreground: 222 32% 12%;
+    --muted: 40 20% 92%;
+    --muted-foreground: 220 10% 36%;
+    --accent: 73 97% 56%;
+    --accent-foreground: 0 0% 6%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-text: 0 74% 40%;
+    --border: 40 14% 80%;
+    --input: 0 0% 100%;
+    --ring: 73 97% 30%;
+    /* Statusy na jasnym tle muszą być ciemniejsze, żeby dało się je czytać
+       jako tekst; znaczenie (cardio, sukces, ostrzeżenie) zostaje to samo. */
+    --fitness-cyan: 190 95% 25%;
+    --fitness-navy: 220 60% 30%;
+    --fitness-success: 142 72% 26%;
+    --fitness-warning: 30 92% 31%;
+    /* Serie wykresów: linie i legenda muszą być widoczne na bieli. */
+    --chart-1: var(--primary-text);
+    --chart-2: 190 95% 28%;
+    --chart-3: 258 70% 50%;
+    --chart-4: 30 92% 36%;
+    --chart-5: 142 72% 28%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 32% 12%;
+    --sidebar-accent: 40 20% 92%;
+    --sidebar-accent-foreground: 222 32% 12%;
+    --sidebar-border: 40 14% 80%;
+    --surface: 40 26% 95.5%;
+    --surface-lowest: 0 0% 100%;
+    --surface-low: 40 20% 92%;
+    --surface-container: 0 0% 100%;
+    --surface-high: 40 18% 89.5%;
+    --surface-highest: 40 16% 86%;
+    --outline-variant: 40 10% 66%;
+    --ec-set-number: 40 8% 62%;
+    --ec-delete: 220 8% 50%;
+    --ec-warmup-gold: 43 80% 30%;
+    --ec-warmup-gold-bg: 43 80% 30% / 0.08;
+    --ec-warmup-gold-border: 43 80% 30% / 0.3;
+    /* Kolory wspierające służą tu za tekst i ikony: na jasnym tle idą przez
+       przyciemniony wariant akcentu, nie przez jego wypełnienie. */
+    --palette-support-a: var(--primary-text);
+    --palette-support-b: var(--primary-text);
+    --palette-support-a-foreground: 0 0% 100%;
+    --palette-support-b-foreground: 0 0% 100%;
+  }
+
+  /* Gradient tła motywów z odcieniem: nieruchoma warstwa pod treścią. Warstwa
+     fixed zamiast background-attachment: fixed, którego WKWebView nie rysuje.
+     html.dark[data-theme] = dokładnie Karbon, Północ i Żar (Onyks nie ma
+     atrybutu, Papier nie ma klasy dark). */
+  html.dark[data-theme] {
+    background-color: hsl(var(--canvas-bottom));
+  }
+
+  html.dark[data-theme] body {
+    background-color: transparent;
+  }
+
+  html.dark[data-theme] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(180deg, hsl(var(--canvas-top)) 0%, hsl(var(--canvas-bottom)) 78%);
+  }
+
+  html.dark[data-theme] .app-canvas {
+    background-color: transparent;
   }
 }
 
@@ -511,6 +706,19 @@ All colors MUST be HSL.
     border-top-color: rgba(255, 255, 255, 0.16);
   }
 
+  /* Motywy z odcieniem: tafla w kolorze motywu (obrys i blur jak w .dark). */
+  .dark[data-theme="karbon"] .kinetic-glass {
+    background: linear-gradient(180deg, rgba(36, 46, 56, 0.58) 0%, rgba(13, 18, 23, 0.76) 100%);
+  }
+
+  .dark[data-theme="polnoc"] .kinetic-glass {
+    background: linear-gradient(180deg, rgba(30, 40, 74, 0.58) 0%, rgba(9, 13, 30, 0.76) 100%);
+  }
+
+  .dark[data-theme="zar"] .kinetic-glass {
+    background: linear-gradient(180deg, rgba(58, 42, 32, 0.58) 0%, rgba(22, 15, 10, 0.76) 100%);
+  }
+
   /* WP-F: wariant dla bottom sheetów — mniejszy blur, mocniejsze (bardziej
      kryjące) tło dla czytelności długich treści na tafli. */
   .kinetic-glass-sheet {
@@ -525,6 +733,18 @@ All colors MUST be HSL.
     background: linear-gradient(180deg, rgba(24, 24, 24, 0.9) 0%, rgba(12, 12, 12, 0.94) 100%);
     border-color: rgba(255, 255, 255, 0.08);
     border-top-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .dark[data-theme="karbon"] .kinetic-glass-sheet {
+    background: linear-gradient(180deg, rgba(36, 46, 56, 0.92) 0%, rgba(13, 18, 23, 0.95) 100%);
+  }
+
+  .dark[data-theme="polnoc"] .kinetic-glass-sheet {
+    background: linear-gradient(180deg, rgba(30, 40, 74, 0.92) 0%, rgba(9, 13, 30, 0.95) 100%);
+  }
+
+  .dark[data-theme="zar"] .kinetic-glass-sheet {
+    background: linear-gradient(180deg, rgba(58, 42, 32, 0.92) 0%, rgba(22, 15, 10, 0.95) 100%);
   }
 
   /* Fala 2 (2026-08-20): wspólne wzorce mockupów redesignu. Wartości TYLKO z tokenów.
@@ -561,7 +781,7 @@ All colors MUST be HSL.
   /* Obrys akcentowy (banner decyzji, aktywna seria, hot-cell heatmapy).
      Inset box-shadow, nie border (No-Line Rule) i nie ring-* (kolizja z focus). */
   .accent-ring {
-    box-shadow: inset 0 0 0 1.5px hsl(var(--primary) / 0.45);
+    box-shadow: inset 0 0 0 1.5px hsl(var(--primary-line) / 0.45);
   }
 
   /* Tint akcentu jako TŁO PRZEPUSZCZALNE (target box, karta PR, karta NEXT). */
@@ -627,6 +847,13 @@ All colors MUST be HSL.
   [role="tab"] {
     touch-action: manipulation;
   }
+}
+
+/* Papier: recharts koloruje tekst legendy i dymka kolorem serii. Wypełnienie
+   słupka może być jasne (limonka), ale podpis w tym kolorze na bieli znika. */
+[data-theme="papier"] .recharts-legend-item-text,
+[data-theme="papier"] .recharts-tooltip-item {
+  color: hsl(var(--foreground)) !important;
 }
 
 /* Cardio: wypełnienie zamiast pustej obwódki; faktura zachowuje drugi kanał rozróżnienia. */

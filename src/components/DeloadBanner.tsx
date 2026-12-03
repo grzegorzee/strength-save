@@ -83,7 +83,7 @@ export const DeloadBanner = ({ planDays, workouts, currentWeek, progression, onD
             data-testid="deload-apply"
             disabled={saving}
             onClick={() => decide('applied')}
-            className="bg-primary/90 hover:bg-primary text-background"
+            className="bg-primary/90 hover:bg-primary text-primary-foreground"
           >
             <Check className="h-4 w-4 mr-1" />
             {t('progression.deload.apply')}

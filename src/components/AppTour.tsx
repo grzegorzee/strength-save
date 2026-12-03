@@ -399,7 +399,7 @@ export const AppTour = ({
               width: cut.width,
               height: cut.height,
               borderRadius: cut.radius,
-              boxShadow: '0 0 0 1.5px hsl(var(--primary) / 0.55), 0 0 10px 1px hsl(var(--primary) / 0.18)',
+              boxShadow: '0 0 0 1.5px hsl(var(--primary-line) / 0.55), 0 0 10px 1px hsl(var(--primary) / 0.18)',
             }}
           />
         </>

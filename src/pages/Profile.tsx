@@ -4,6 +4,9 @@ import { deleteField, doc, updateDoc, type DocumentData, type UpdateData } from 
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '@/lib/firebase';
 import { ACCENTS, getAccentById, isCustomAccentHex, readStoredAccentId, selectLegacyAccent } from '@/lib/accent-theme';
+import { readStoredAppThemeId, selectAppTheme, type AppThemeId } from '@/lib/app-theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { ThemeTiles } from '@/components/profile/ThemeTiles';
 import { useCurrentUser } from '@/contexts/UserContext';
 import { cacheAvatarBlob } from '@/lib/avatar-cache';
 import { useUnit } from '@/contexts/UnitContext';
@@ -288,6 +291,17 @@ const Profile = () => {
       'preferences.paletteTheme': deleteField(),
     });
   };
+  // Motyw (tło i karty): ten sam wzorzec co kolor. Lokalnie od splashu, mirror w profilu.
+  const appTheme = useAppTheme();
+  const profileTheme = profile?.preferences?.appTheme;
+  useEffect(() => {
+    if (!profileTheme || profileTheme === readStoredAppThemeId()) return;
+    selectAppTheme(profileTheme);
+  }, [profileTheme]);
+  const handleTheme = (id: AppThemeId) => {
+    selectAppTheme(id);
+    persistPreference({ 'preferences.appTheme': id });
+  };
   const handleSound = (v: boolean) => {
     setSound(v);
     persist(SOUND_KEY, String(v));
@@ -540,11 +554,13 @@ const Profile = () => {
         </div>
       )}
 
-      {/* Jeden kolor przewodni aplikacji. Palety wielokolorowe są wycofane. */}
+      {/* Wygląd: motyw (tło i karty) i pod nim jeden kolor przewodni. Palety
+          wielokolorowe są wycofane. Id sekcji zostaje `accent` (deep linki,
+          zapamiętane rozwinięcie). */}
       <ProfileAccordionSection
         id="accent"
         icon={Palette}
-        label={t('profile.appearance.accent')}
+        label={t('profile.section.appearance')}
         value={(
           <span data-testid="profile-accent-preview" className="flex items-center" aria-hidden="true">
             <span className="h-4 w-4 rounded-full border border-background" style={{ backgroundColor: accentPreviewColor }} />
@@ -553,6 +569,9 @@ const Profile = () => {
         open={isSectionOpen('accent')}
         onOpenChange={(open) => setSectionOpen('accent', open)}
       >
+        <p className="eyebrow-mono mb-2.5 text-muted-foreground">{t('profile.appearance.theme')}</p>
+        <ThemeTiles value={appTheme.id} onChange={handleTheme} />
+        <p className="eyebrow-mono mb-2.5 mt-5 text-muted-foreground">{t('profile.appearance.accent')}</p>
         <div
           className="grid grid-cols-4 gap-3 sm:grid-cols-6"
           role="radiogroup"
@@ -585,7 +604,7 @@ const Profile = () => {
               }}
               className={cn(
                 'mx-auto h-11 w-11 touch-manipulation rounded-full transition-transform active:scale-95',
-                accentId === accent.id && 'ring-2 ring-white ring-offset-2 ring-offset-background',
+                accentId === accent.id && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
               )}
               style={{ backgroundColor: accent.hex }}
             />
@@ -593,7 +612,7 @@ const Profile = () => {
           <label
             className={cn(
               'relative mx-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full',
-              isCustomAccentHex(accentId) && 'ring-2 ring-white ring-offset-2 ring-offset-background',
+              isCustomAccentHex(accentId) && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
             )}
             aria-label={t('accent.custom')}
             style={{

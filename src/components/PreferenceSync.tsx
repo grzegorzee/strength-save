@@ -8,6 +8,7 @@ import { normalizeRestSettings, saveRestSettings } from '@/lib/rest-timer';
 import { buildMigratedRestSettings, toRestPreference } from '@/lib/rest-preferences';
 import { claimWarmupPromptOwner, setWarmupPromptEnabled } from '@/lib/warmup-prompt';
 import { claimStoredThemeOwner, readStoredAccentId, selectLegacyAccent } from '@/lib/accent-theme';
+import { readStoredAppThemeId, selectAppTheme } from '@/lib/app-theme';
 
 // Synchronizacja preferencji (jednostki, język, akcent, przerwy, dźwięk) z users/{uid}.preferences.
 // localStorage zostaje cache per urządzenie; chmura jest źródłem prawdy między web i iOS.
@@ -48,6 +49,8 @@ export const PreferenceSync = () => {
     // Kolor musi działać od pierwszego ekranu na świeżym urządzeniu, nie dopiero
     // po wejściu w Profil. Chmura jest źródłem prawdy; zapisujemy też cache,
     // żeby następny cold start/offline wyrenderował ten sam theme przed Reactem.
+    // Motyw przed kolorem: akcent przelicza się pod powierzchnię motywu.
+    selectAppTheme(prefs?.appTheme ?? readStoredAppThemeId());
     selectLegacyAccent(prefs?.accentColor ?? readStoredAccentId());
     try {
       if (typeof prefs?.timerSound === 'boolean') localStorage.setItem('timer-sound-enabled', String(prefs.timerSound));

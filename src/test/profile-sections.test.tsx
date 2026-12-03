@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { UnitProvider } from '@/contexts/UnitContext';
+import { applyAppTheme } from '@/lib/app-theme';
 
 // Krok 3 redesignu Profilu (spec 2026-08-11) + X35b (WP-B) + X36 (głosówka
 // właściciela po buildzie 124): każda sekcja ustawień to jeden ZWIJANY wiersz
@@ -173,8 +174,9 @@ const openMoreColors = () => {
 };
 
 // 2026-09-06: Pomiary ciała to pozycja (link) bezpośrednio pod kolorem przewodnim.
+// 2026-12-03: wiersz nazywa się „Wygląd” (motyw + kolor przewodni w środku).
 const PROFILE_SECTIONS = [
-  'Kolor przewodni aplikacji', 'Pomiary ciała', 'Trening', 'Timer i przerwy',
+  'Wygląd', 'Pomiary ciała', 'Trening', 'Timer i przerwy',
   'Urządzenia i połączenia', 'Powiadomienia', 'Subskrypcja', 'Twoje dane',
   'Konto i pomoc',
 ];
@@ -186,6 +188,7 @@ const GROUPED_TARGET_IDS = ['plates', 'trainer', 'backup', 'consents'];
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('app-language', 'pl');
+  applyAppTheme('onyks');
   pushFixture.permission = 'granted';
   authFixture.resetPassword.mockClear();
   firestoreFixture.updateDoc.mockClear();
@@ -275,6 +278,51 @@ describe('X36: Profil w zwijanych sekcjach (nowe grupowanie)', () => {
         'preferences.paletteTheme': firestoreFixture.DELETE_SENTINEL,
       }),
     ));
+  });
+
+  it('wygląd: pięć motywów nad kolorami, wybór działa od razu i zapisuje się w profilu', async () => {
+    renderProfile();
+    openSection('accent');
+    const themes = screen.getByTestId('theme-tiles');
+    expect(themes).toHaveAttribute('role', 'radiogroup');
+    expect(within(themes).getAllByRole('radio').map((tile) => tile.textContent?.trim()))
+      .toEqual(['Onyks', 'Karbon', 'Północ', 'Żar', 'Papier']);
+    expect(screen.getByTestId('theme-onyks')).toHaveAttribute('aria-checked', 'true');
+    // Motywy stoją nad kolorami przewodnimi; kolory zostają bez zmian.
+    const swatches = screen.getByTestId('accent-swatches');
+    expect(themes.compareDocumentPosition(swatches) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(swatches.querySelectorAll('[role="radio"]')).toHaveLength(11);
+
+    fireEvent.click(screen.getByTestId('theme-papier'));
+    expect(screen.getByTestId('theme-papier')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('theme-onyks')).toHaveAttribute('aria-checked', 'false');
+    expect(document.documentElement.dataset.theme).toBe('papier');
+    expect(localStorage.getItem('ss-app-theme')).toBe('papier');
+    await waitFor(() => expect(firestoreFixture.updateDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ 'preferences.appTheme': 'papier' }),
+    ));
+
+    fireEvent.click(screen.getByTestId('theme-onyks'));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem('ss-app-theme')).toBe('onyks');
+  });
+
+  it('wygląd: zmiana motywu nie rusza wybranego koloru przewodniego', () => {
+    renderProfile();
+    openSection('accent');
+    fireEvent.click(screen.getByTestId('accent-violet'));
+    fireEvent.click(screen.getByTestId('theme-zar'));
+    expect(localStorage.getItem('ss-accent-color')).toBe('violet');
+    expect(screen.getByTestId('accent-violet')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('wygląd: motyw zapisany na innym urządzeniu wchodzi po wczytaniu profilu', async () => {
+    userFixture.profile = { ...userFixture.profile, preferences: { appTheme: 'karbon' } };
+    renderProfile();
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('karbon'));
+    openSection('accent');
+    expect(screen.getByTestId('theme-karbon')).toHaveAttribute('aria-checked', 'true');
   });
 
   it('deep link ?section=notifications ROZWIJA sekcję Powiadomienia i przewija do niej', async () => {

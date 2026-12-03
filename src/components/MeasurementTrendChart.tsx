@@ -58,7 +58,7 @@ const MeasurementTrendChart = ({ measurements }: { measurements: BodyMeasurement
               onClick={() => setField(f)}
               className={cn('touch-manipulation select-none rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors',
                 toggleButtonClasses(activeField === f),
-                activeField === f ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground')}
+                activeField === f ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground')}
             >
               {t(MEASUREMENT_FIELD_LABEL_KEYS[f])}
             </button>
@@ -72,7 +72,7 @@ const MeasurementTrendChart = ({ measurements }: { measurements: BodyMeasurement
               <XAxis dataKey="date" tick={{ fontSize: 11 }} className="fill-muted-foreground" {...axisProps} />
               <YAxis tick={{ fontSize: 11 }} className="fill-muted-foreground" unit={` ${fieldUnit}`} width={52} domain={['auto', 'auto']} {...axisProps} />
               <Tooltip contentStyle={tooltipStyle} />
-              <Line type="monotone" dataKey="value" name={t(MEASUREMENT_FIELD_LABEL_KEYS[activeField])} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="value" name={t(MEASUREMENT_FIELD_LABEL_KEYS[activeField])} stroke="hsl(var(--primary-line))" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         ) : (

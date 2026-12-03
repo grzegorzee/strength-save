@@ -50,7 +50,7 @@ const toggleInSet = <T,>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
 const filterTileClasses = (on: boolean) => cn(
   'flex min-h-[38px] touch-manipulation select-none items-center justify-center rounded-xl px-1.5 py-1.5 text-center text-[11px] font-bold uppercase leading-tight tracking-wide transition-colors',
   toggleButtonClasses(on),
-  on ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground',
+  on ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground',
 );
 
 export interface ExercisePickerProps {
@@ -313,7 +313,7 @@ export const ExercisePicker = ({
           </span>
         </span>
         {multiple && on ? (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-background">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Check className="h-4 w-4" strokeWidth={3} />
           </span>
         ) : (
@@ -386,7 +386,7 @@ export const ExercisePicker = ({
                 {activeFilters.length > 0 && (
                   <span
                     data-testid="picker-filters-count"
-                    className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-background"
+                    className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-primary-foreground"
                   >
                     {activeFilters.length}
                   </span>
@@ -454,7 +454,7 @@ export const ExercisePicker = ({
                     aria-pressed={customForm.category === key}
                     className={cn('shrink-0 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors',
                       toggleButtonClasses(customForm.category === key),
-                      customForm.category === key ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground')}
+                      customForm.category === key ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground')}
                   >
                     {localizeCategory(key, lang)}
                   </button>
@@ -490,7 +490,7 @@ export const ExercisePicker = ({
                   aria-pressed={customForm.isBodyweight}
                   className={cn('shrink-0 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors',
                     toggleButtonClasses(customForm.isBodyweight),
-                    customForm.isBodyweight ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground')}
+                    customForm.isBodyweight ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground')}
                 >
                   {t('picker.bodyweight')}
                 </button>
@@ -514,7 +514,7 @@ export const ExercisePicker = ({
                       aria-pressed={customForm.tracking === value}
                       className={cn('shrink-0 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors',
                         toggleButtonClasses(customForm.tracking === value),
-                        customForm.tracking === value ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground')}
+                        customForm.tracking === value ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground')}
                     >
                       {label}
                     </button>

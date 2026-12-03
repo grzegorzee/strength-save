@@ -221,7 +221,7 @@ export const ShareWorkoutDialog = ({ data, open, onOpenChange }: Props) => {
                 className={cn(
                   'flex-1 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors',
                   toggleButtonClasses(hero === id),
-                  hero === id ? 'bg-primary text-background' : 'bg-surface-highest text-muted-foreground',
+                  hero === id ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground',
                 )}
               >
                 {label}

@@ -11,6 +11,61 @@
 
 ## DECYZJE
 
+### 2026-12-03: motywy (etap 3 budowy v3)
+
+Profil → „Wygląd”: pięć motywów (Onyks, Karbon, Północ, Żar, Papier) nad
+dotychczasowym wyborem koloru przewodniego.
+
+- **Motyw zmienia tło, karty i tekst. Kolor przewodni zostaje osobnym wyborem**
+  i nie zmienia się przy zmianie motywu (tak było opisane na zatwierdzonej
+  makiecie). Kafel motywu pokazuje jego prawdziwe kolory z aktualnym akcentem.
+- **Onyks = dotychczasowy wygląd bez żadnej zmiany** (brak atrybutu na `<html>`,
+  czyste tokeny). Karbon, Północ i Żar to ciemne odcienie z pionowym gradientem
+  tła i szkłem w kolorze motywu. Papier jest jedynym jasnym motywem.
+- **Gdzie mieszkają kolory:** tokeny w `src/index.css` pod `[data-theme]`
+  (bez hexów). `src/lib/app-theme.ts` tylko wybiera, zapisuje i przelicza akcent.
+  Zapis: pamięć urządzenia (`ss-app-theme`, działa od startu i offline) + mirror
+  `users/{uid}.preferences.appTheme`. Reguły Firestore bez zmian (pole w mapie
+  `preferences`). Zmiana konta na telefonie czyści motyw razem z kolorem.
+- **Akcent liczony pod powierzchnię motywu** (`setAccentSurface`): na ciemnym
+  kolor jako tekst jest rozjaśniany, na jasnym przyciemniany, do 4.5:1.
+  Wypełnienie przycisku zostaje wybranym kolorem. Dla Onyksu rachunek i wynik są
+  identyczne jak przed zmianą (testy `accent-theme` bez zmian).
+- **Nowy token `--primary-line`** (akcent jako cienka linia: obrys, pierścień,
+  linia wykresu). W ciemnych motywach równy `--primary`, w Papierze przyciemniony.
+  `border-primary`, `ring-primary`, `outline-primary` i linie wykresów idą przez
+  niego; `text-accent` idzie tą samą czytelną drogą co `text-primary`.
+- **Poprawione przy okazji (wykrył audyt kontrastu Papieru):** tekst na
+  wypełnieniu akcentem brał kolor tła (`bg-primary text-background`), co w
+  jasnym motywie dawało biel na limonce 1.1:1. Teraz `text-primary-foreground`
+  (wybór ćwiczeń, kreator planu, udostępnianie, pomiary, deload). Zaznaczenie
+  koloru przewodniego ma pierścień w kolorze tekstu zamiast białego.
+- **Gradient tła** to nieruchoma warstwa `body::before`, nie
+  `background-attachment: fixed` (WKWebView go nie rysuje).
+- **Paski systemowe:** iOS dostaje kolor góry ekranu i ikony pod motyw. Android
+  włącza ciemne ikony tylko wtedy, gdy strona faktycznie rysuje się pod paskiem
+  (Android 15+ z aktualnym WebView); w pozostałych przypadkach zostaje ciemny
+  pasek z jasnymi ikonami jak dotąd, żeby ikony nigdy nie znikły.
+- **Pilnują tego testy:** komplet i kontrast tokenów każdego motywu
+  (`app-theme-tokens`: tekst 7:1, tekst pomocniczy i statusy 4.5:1 na każdej
+  powierzchni), logika i zapis (`app-theme`, `preference-sync-app-theme`,
+  `native-setup`), Profil (`profile-sections`), e2e `app-themes.spec.ts`
+  (393×852 i 320×568, prawdziwe kolory po przeliczeniu przez przeglądarkę).
+- **Przegląd ręczny:** 22 ekrany i okna w każdym z 5 motywów (zrzuty + skrypt
+  liczący kontrast każdego widocznego tekstu). Motywy nie mają więcej słabych
+  miejsc niż Onyks; zostały tylko celowo przygaszone numery przyszłych serii i
+  „×” usuwania serii.
+- **Świadomie nie zrobione:** jasny ekran ładowania dla Papieru (przed startem
+  aplikacji ekran jest ciemny jak splash); karty do udostępniania i PDF zostają
+  ciemne niezależnie od motywu; wykresy Stravy mają stałe kolory.
+- Bramki: Vitest 5017, typecheck, lint (0 błędów), e2e mock 447/447. Natywnie:
+  symulator iOS 26.5 i emulator Androida API 35 (Papier na „Dzisiaj” i w
+  treningu, zmiana motywu na żywo w Profilu, Karbon po przewinięciu Historii).
+- **Zauważone na emulatorze Androida, niezwiązane z motywami** (jest też na
+  kodzie sprzed tej zmiany): karta „Następna sesja” i pole kg aktywnej serii
+  rysują się z ubytkami. Emulator ma stary WebView 124 i renderowanie
+  programowe; do sprawdzenia na fizycznym Androidzie (PLAN.md).
+
 ### 2026-12-03: wybór ćwiczeń v3 (etapy 1–2 budowy v3)
 
 Zgoda właściciela na propozycję v3: układ wyboru ćwiczeń z v1, przyciski i
@@ -42,6 +97,8 @@ komponenty takie, jakie już mamy. Niczego nie usuwamy.
   miniaturami, „Ostatnio używane”, stopka „Dodaj 2”, arkusz filtrów z zakładkami).
 - **Wydanie:** tylko web. Aplikacje ze sklepów dostaną to w 1.1.0, bo to nowa
   funkcja, nie poprawka (`docs/LIVE-UPDATES.md` §1).
+- Wynik 2026-12-03: pre-push e2e na emulatorach 35/35, web wdrożony (hash na żywo
+  zgodny z buildem), zero błędów backendu z ostatniej godziny. Functions bez zmian.
 - **Dług:** paczka startowa ma 1 533 230 B przy limicie 1 536 000 B. Oba języki
   ładują się od razu; następne etapy dopiszą teksty i limit pęknie. Rozwiązanie
   w PLAN.md: doładowywać nieaktywny język (ok. −150 KB).

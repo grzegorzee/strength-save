@@ -56,7 +56,7 @@ export const Layout = () => {
 
   if (isFullScreenFlow) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="app-canvas min-h-screen bg-background">
         <Outlet />
       </div>
     );
@@ -69,7 +69,7 @@ export const Layout = () => {
     // mobile (Playwright 393x852, /profile po 2000 px: header y = -1475).
     // `clip` przycina tak samo, ale scrollportu nie tworzy; iOS < 16 (bez clip)
     // ma i tak html/body overflow-x: hidden z index.css.
-    <div className="min-h-screen desktop-shell:h-[100dvh] flex w-full bg-background overflow-x-clip desktop-shell:overflow-hidden">
+    <div className="app-canvas min-h-screen desktop-shell:h-[100dvh] flex w-full bg-background overflow-x-clip desktop-shell:overflow-hidden">
       {/* WP-D (X29): bottom nav widoczny na WSZYSTKICH trasach w Layout, także
           w focused flow (/workout/*, /exercise/*) — user ma zawsze wyjście do
           Dashboardu/Planu/Profilu. Paski sesji (start/RestBar) pozycjonują się
