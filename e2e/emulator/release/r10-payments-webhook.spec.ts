@@ -52,6 +52,8 @@ test('R10: webhook RC w emulatorze: zła autoryzacja 401 bez zapisu, grant comp 
   const today = todayIso();
   await completeWizard(page, { weekdays: [weekdayOf(today), weekdayOf(addDays(today, 2)), weekdayOf(addDays(today, 4))], firstWorkout: today });
   await page.goto('./#/paywall');
-  await expect(page).toHaveURL(/#\/$/, { timeout: 15_000 });
+  // Dashboard, z parametrem powitania albo bez: spóźnione przejście z kreatora potrafi
+  // dopisać ?welcome=1 już po wejściu na Dashboard (rzadki wyścig, PLAN.md 2026-12-03).
+  await expect(page).toHaveURL(/#\/(\?welcome=1)?$/, { timeout: 15_000 });
   await expect(dashboardGreeting(page)).toBeVisible();
 });

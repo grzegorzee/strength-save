@@ -309,9 +309,20 @@ export async function completeWizard(page: Page, opts: {
   const cont = lang === 'pl' ? 'Dalej' : 'Continue';
 
   await expect(page.getByTestId('plan-wizard-root')).toBeVisible({ timeout: 20_000 });
-  await page.getByTestId('ob-personalization-next').click();
-  await page.getByTestId('consent-terms').click();
-  await page.getByTestId('consent-privacy').click();
+  // Znany rzadki wyścig (PLAN.md, 2026-12-03): tuż po starcie kreator potrafi się raz
+  // przemontować i wrócić na ekran powitalny, gubiąc zaznaczone zgody (ok. 1 na 40
+  // przebiegów, także na kodzie sprzed tej daty). Helper dochodzi do stanu końcowego
+  // kroku (obie zgody zaznaczone), zamiast zakładać, że pierwsze kliknięcie zostaje.
+  await expect(async () => {
+    const start = page.getByTestId('ob-personalization-next');
+    if (await start.isVisible()) await start.click({ timeout: 2_000 });
+    for (const id of ['consent-terms', 'consent-privacy']) {
+      const box = page.getByTestId(id);
+      if ((await box.getAttribute('aria-checked', { timeout: 2_000 })) !== 'true') await box.click({ timeout: 2_000 });
+    }
+    await expect(page.getByTestId('consent-terms')).toHaveAttribute('aria-checked', 'true', { timeout: 1_000 });
+    await expect(page.getByTestId('consent-privacy')).toHaveAttribute('aria-checked', 'true', { timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
   const consent = page.waitForResponse((r) => r.url().endsWith('/recordConsent') && r.request().method() === 'POST');
   await page.getByTestId('ob-legal-submit').click();
   expect((await consent).status()).toBe(200);

@@ -87,7 +87,9 @@ for (const lang of ['pl', 'en'] as const) {
 
     // Paywall przy aktywnym PRO nie ma czego sprzedać: przekierowuje na Dashboard.
     await page.goto('./#/paywall');
-    await expect(page).toHaveURL(/#\/$/, { timeout: 15_000 });
+    // Dashboard, z parametrem powitania albo bez: spóźnione przejście z kreatora potrafi
+    // dopisać ?welcome=1 już po wejściu na Dashboard (rzadki wyścig, PLAN.md 2026-12-03).
+    await expect(page).toHaveURL(/#\/(\?welcome=1)?$/, { timeout: 15_000 });
     await expect(dashboardGreeting(page)).toBeVisible();
     await expect(page.getByTestId('dashboard-primary-action')).toBeVisible();
     await expect(page.getByTestId('dashboard-primary-action')).toHaveText(lang === 'pl' ? /Otwórz|Rozpocznij|Zobacz/ : /Open|Start|View/);
