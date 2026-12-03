@@ -1,0 +1,16 @@
+{
+  "checked_at": "2026-12-03T20:55:23.833128+00:00",
+  "track": "internal",
+  "artifact": {
+    "path": "/Users/grzegorzjasionowicz/FIRMA/projekty/strength_save/android/app/build/outputs/bundle/release/app-release.aab",
+    "versionCode": 60,
+    "sha256": "c8b364aab37ce6e4f49dc27223c7b3acbafdfb09387848e9fefab293cc805fac",
+    "bytes": 19363481,
+    "google_sdk_key_present": true,
+    "google_sdk_key_matches_preflight": true
+  },
+  "status": "DRY_RUN",
+  "uploaded": false,
+  "readback_verified": false,
+  "commit_acknowledgement_lost": false
+}

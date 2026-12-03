@@ -11,6 +11,42 @@
 
 ## DECYZJE
 
+### 2026-12-03: wydanie 1.1.0 (iOS 156, Android 60): Android w Google Play, iOS czeka na umowę Apple
+
+Decyzja właściciela: „jak skończysz, wdrażaj od razu na proda” (wcześniej: „puszczaj od
+razu na proda na iOS i Android”). 1.1.0 to MINOR z funkcjami budowy v3: wybór ćwiczeń,
+motywy, szkło pasków, superserie, ekran powrotu po przerwie.
+- Wersja: `version:bump minor` + `version:build`, `version:check` zielone. Baseline OTA
+  `ios-1.1.0-156` (ten sam odcisk co 1.0.3, warstwa natywna bez zmian) i `android-1.1.0-60`.
+- Bramki na kodzie wydania: Vitest 5098, Functions 979, typecheck, lint (0 błędów), e2e
+  mock 454/454, budżet paczki 1 388 709 B.
+- **Pre-push padł raz (34/35)** na `r10-payments-webhook`: adres został na `/?welcome=1`.
+  Diagnoza wg procedury: różnica względem zielonego `548dced5` to same numery wersji;
+  powtórki `r10` dały 1/20 na kodzie bieżącym i 1/40 na `7f749c84` (sprzed budowy v3), w obu
+  kreator wrócił na ekran powitalny z odznaczonymi zgodami. Czyli dwa stare, rzadkie
+  wyścigi w aplikacji, nie regresja. Zapisane w PLAN.md; helper `completeWizard` dochodzi
+  do stanu końcowego kroku zgód, `r1` i `r10` akceptują Dashboard z parametrem powitania
+  (`88934ec0`, po zmianie 70/70). Drugi push: 35/35.
+- **Android:** AAB 60 (sha `c8b364aa…805fac`, 19 363 481 B). Receipt: `bundletool validate`,
+  `jarsigner`, pełna weryfikacja JarFile (1359 wpisów), certyfikat upload zgodny z 59,
+  parytet zasobów dist = projekt = AAB (251 plików), 6 bibliotek 64-bit i 87 APK zgodne
+  z 16 KB. APK release uruchomiony na emulatorze API 35 (ekran logowania, 1.1.0 / 60).
+  Internal COMPLETED z odczytem, production „1.1.0 (60)” completed (commit edycji i odczyt
+  kontrolny). Dalej recenzja i publikacja po stronie Google.
+  Dowody: `release/android/production-2026-12-03-60/`.
+- **iOS: zablokowane przez Apple.** Preflight, archive i eksport przeszły (IPA 1.1.0 / 156,
+  25 812 246 B, sha `53411b29…4ffab3`), ale App Store Connect API odpowiada 403
+  `REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED`: właściciel konta musi zaakceptować umowę
+  (appstoreconnect.apple.com/business). Po akceptacji zostaje: upload, TestFlight, wersja
+  1.1.0 (AFTER_APPROVAL, „Co nowego” PL/EN, notatka do recenzji z opisem nowych funkcji
+  wg 2.3.1(a) i akapitem o OTA z `docs/LIVE-UPDATES.md` §8) i zgłoszenie do App Review.
+- **Web:** wdrożony z numerem 1.1.0, na żywo `index-BEZF9jQO.js`.
+- Weryfikator AAB, commit produkcji Play i kroki App Store Connect to jednorazowe
+  skrypty poza repo (katalog roboczy agenta), jak przy 1.0.3.
+- OTA: pierwszy pakiet tej wersji to `1.1.0-ota.1`; użytkownicy 1.0.3 zostają na `ota.7`.
+Do zrobienia: dokończyć iOS po akceptacji umowy, data w changelogu landingu po akceptacji
+sklepów, `client_errors` po 1 h i 24 h, test na fizycznym telefonie.
+
 ### 2026-12-03: ekran powrotu i przypomnienia po przerwie (etap 5 budowy v3)
 
 Makiety zaakceptowane przez właściciela 2026-12-03 („Dobrze, że jesteś”, push

@@ -1,0 +1,25 @@
+{
+  "committed_at": "2026-12-03T20:57:45.117674+00:00",
+  "track": {
+    "track": "production",
+    "releases": [
+      {
+        "name": "1.1.0 (60)",
+        "versionCodes": [
+          "60"
+        ],
+        "releaseNotes": [
+          {
+            "language": "pl-PL",
+            "text": "Co nowego w 1.1.0:\n• Motywy: Onyks, Karbon, Północ, Żar i jasny Papier. Wybierzesz je w Profilu, w sekcji Wygląd.\n• Superserie: połącz ćwiczenia w planie. W treningu przerwa włącza się dopiero po całym obwodzie.\n• Nowy wybór ćwiczeń: miniatury, dodawanie kilku naraz, ostatnio używane, filtry sprzętu i ruchu.\n• Powrót po przerwie: po dłuższej przerwie aplikacja proponuje lżejszy start i przypomina o planie.\n• Dolne menu i paski z efektem szkła."
+          },
+          {
+            "language": "en-US",
+            "text": "What's new in 1.1.0:\n• Themes: Onyx, Carbon, Midnight, Ember and the light Paper. Pick one in Profile, under Appearance.\n• Supersets: link exercises in your plan. During a workout the rest timer starts only after the full round.\n• New exercise picker: thumbnails, add several at once, recently used, equipment and movement filters.\n• Coming back after a break: the app suggests a lighter start and reminds you about your plan.\n• Bottom menu and bars with a glass effect."
+          }
+        ],
+        "status": "completed"
+      }
+    ]
+  }
+}

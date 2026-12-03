@@ -1,0 +1,103 @@
+{
+  "checked_at": "2026-12-03T20:56:35.622992+00:00",
+  "service_account": "strength-save-play@fittracker-workouts.iam.gserviceaccount.com",
+  "package_name": "com.grzegorzjasionowicz.strengthsave",
+  "authentication": "ADC with short-lived service-account impersonation",
+  "edit_committed": false,
+  "cleanup": true,
+  "tracks": {
+    "kind": "androidpublisher#tracksListResponse",
+    "tracks": [
+      {
+        "track": "production",
+        "releases": [
+          {
+            "name": "1.0.3 (59)",
+            "versionCodes": [
+              "59"
+            ],
+            "releaseNotes": [
+              {
+                "language": "pl-PL",
+                "text": "Co nowego w 1.0.3:\n• Link „Otwórz aplikację” z naszych maili otwiera aplikację na telefonie.\n• Zgoda na wiadomości o nowościach ma osobny ekran po wyborze planu. Na pierwszym ekranie zostały tylko zgody potrzebne do korzystania z aplikacji."
+              },
+              {
+                "language": "en-US",
+                "text": "What's new in 1.0.3:\n• The “Open the app” link in our emails opens the app on your phone.\n• Consent to news emails now has its own screen after you choose a plan. The first screen keeps only the consents needed to use the app."
+              }
+            ],
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "track": "beta"
+      },
+      {
+        "track": "alpha"
+      },
+      {
+        "track": "internal",
+        "releases": [
+          {
+            "name": "1.1.0 (60)",
+            "versionCodes": [
+              "60"
+            ],
+            "releaseNotes": [
+              {
+                "language": "pl-PL",
+                "text": "Co nowego w 1.1.0:\n• Motywy: Onyks, Karbon, Północ, Żar i jasny Papier. Wybierzesz je w Profilu, w sekcji Wygląd.\n• Superserie: połącz ćwiczenia w planie. W treningu przerwa włącza się dopiero po całym obwodzie.\n• Nowy wybór ćwiczeń: miniatury, dodawanie kilku naraz, ostatnio używane, filtry sprzętu i ruchu.\n• Powrót po przerwie: po dłuższej przerwie aplikacja proponuje lżejszy start i przypomina o planie.\n• Dolne menu i paski z efektem szkła.\n"
+              },
+              {
+                "language": "en-US",
+                "text": "What's new in 1.1.0:\n• Themes: Onyx, Carbon, Midnight, Ember and the light Paper. Pick one in Profile, under Appearance.\n• Supersets: link exercises in your plan. During a workout the rest timer starts only after the full round.\n• New exercise picker: thumbnails, add several at once, recently used, equipment and movement filters.\n• Coming back after a break: the app suggests a lighter start and reminds you about your plan.\n• Bottom menu and bars with a glass effect.\n"
+              }
+            ],
+            "status": "completed"
+          }
+        ]
+      }
+    ]
+  },
+  "bundles": {
+    "kind": "androidpublisher#bundlesListResponse",
+    "bundles": [
+      {
+        "versionCode": 54,
+        "sha1": "8e34c9d9d3efd39f734c4105ffa573bef7d37347",
+        "sha256": "b58d1f034b115f1207ef6aa411549bde14776ca02e0280924049df120125d407"
+      },
+      {
+        "versionCode": 55,
+        "sha1": "91a8e237c44f121cd5f7f33211e84917d1535773",
+        "sha256": "e1d36b3b2b854268bd8093f36d53dd14fd1c59bbe4cfe98f4868f96e3e1108f3"
+      },
+      {
+        "versionCode": 56,
+        "sha1": "a21ec37e4041452a93b05ec7e46b28aa241ac991",
+        "sha256": "b718ff97c642a7913c19975df90fb1c57fa5ce00f3f9a411a978fd7807ce1996"
+      },
+      {
+        "versionCode": 57,
+        "sha1": "b9dfdbac0dde1553a107d6824dfbd7d03b7b0ec6",
+        "sha256": "04709d46783cdaaf2eef056092813f88ebc8a8d0e28193743119e70615cb7647"
+      },
+      {
+        "versionCode": 59,
+        "sha1": "411a583dbeb1df13809225a1cf3c780c5c01780a",
+        "sha256": "8de94ec2927b9b6708899b01690cbf1283c2d0f62036230bacc79af77f54268a"
+      },
+      {
+        "versionCode": 60,
+        "sha1": "576235a53b9096e8741d44b5468ccdcd5dfc5248",
+        "sha256": "c8b364aab37ce6e4f49dc27223c7b3acbafdfb09387848e9fefab293cc805fac"
+      }
+    ]
+  },
+  "details": {
+    "defaultLanguage": "en-US"
+  },
+  "validate_http": 200,
+  "cleanup_http": 204
+}
