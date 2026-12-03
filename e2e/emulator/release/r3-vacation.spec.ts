@@ -166,6 +166,10 @@ test('R3 urlop pełna przerwa: przerwa na Dashboardzie, 0 pushy, rampa 34 → 37
   const back2 = addDays(today, 14);
   await openAppAt(page, back2);
   await expect(dashboardGreeting(page)).toBeVisible({ timeout: 20_000 });
+  // 2026-12-03 (ekran powrotu): tydzień bez treningu z opuszczonymi sesjami =
+  // „Dzisiaj" najpierw pyta „lżej czy jak w planie". Rampa po urlopie ma iść
+  // dalej swoim torem, więc wybieramy plan.
+  await page.getByTestId('comeback-keep-plan').click();
   await page.getByTestId('dashboard-primary-action').click();
   await ensureSessionStarted(page);
   target = page.locator('.exercise-card').filter({ has: page.getByRole('heading', { name, exact: true }) });

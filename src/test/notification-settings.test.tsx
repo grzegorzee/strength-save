@@ -55,8 +55,10 @@ beforeEach(() => {
 });
 
 describe('NotificationSettings (X35c: wszystkie typy powiadomień)', () => {
-  it('renderuje 7 przełączników, wszystkie włączone bez pola notificationPrefs', () => {
-    expect(NOTIFICATION_PREF_KEYS).toHaveLength(7);
+  it('renderuje 8 przełączników, wszystkie włączone bez pola notificationPrefs', () => {
+    expect(NOTIFICATION_PREF_KEYS).toHaveLength(8);
+    // 2026-12-03 (etap 5 v3): doszły przypomnienia po przerwie.
+    expect(NOTIFICATION_PREF_KEYS).toContain('comebackReminder');
     renderSettings();
     const switches = screen.getAllByRole('switch');
     expect(switches).toHaveLength(NOTIFICATION_PREF_KEYS.length);
@@ -125,7 +127,7 @@ describe('NotificationSettings (X35c: wszystkie typy powiadomień)', () => {
   it('web: informacja "push tylko w aplikacji mobilnej", przełączniki nadal dostępne', () => {
     renderSettings();
     expect(screen.getByText(/aplikacji mobilnej/)).toBeTruthy();
-    expect(screen.getAllByRole('switch')).toHaveLength(7);
+    expect(screen.getAllByRole('switch')).toHaveLength(8);
   });
 
   it('native z udzieloną zgodą: status włączone', async () => {
@@ -136,19 +138,19 @@ describe('NotificationSettings (X35c: wszystkie typy powiadomień)', () => {
   });
 
   // 2026-09-30: push o zakupach tylko na konto właściciela (parametr serwera);
-  // przełącznik widzi wyłącznie to konto, reszta userów ma dokładnie 7 typów.
+  // przełącznik widzi wyłącznie to konto, reszta userów ma dokładnie 8 typów.
   it('zwykły user: brak przełącznika subskrypcji i zero zapytań o status odbiorcy', () => {
     renderSettings();
     expect(screen.queryByTestId('notif-pref-subscriptionAlerts')).toBeNull();
     expect(recipientStatus).not.toHaveBeenCalled();
   });
 
-  it('admin, który nie jest odbiorcą: nadal 7 przełączników', async () => {
+  it('admin, który nie jest odbiorcą: nadal 8 przełączników', async () => {
     state.isAdmin = true;
     renderSettings();
     await waitFor(() => expect(recipientStatus).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('notif-pref-subscriptionAlerts')).toBeNull();
-    expect(screen.getAllByRole('switch')).toHaveLength(7);
+    expect(screen.getAllByRole('switch')).toHaveLength(8);
   });
 
   it('konto właściciela: przełącznik domyślnie włączony, zapis notificationPrefs.subscriptionAlerts', async () => {

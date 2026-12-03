@@ -99,6 +99,9 @@ test('R4: podciąganie MC i MC +10 kg → sync → Historia MC → PR za docią�
   await page.goto('./#/');
   await page.reload();
   await expect(dashboardGreeting(page)).toBeVisible({ timeout: 20_000 });
+  // 2026-12-03 (ekran powrotu): tydzień przerwy z dwiema opuszczonymi sesjami.
+  // Test sprawdza rekord za dociążenie, więc zostajemy przy ciężarach z planu.
+  await page.getByTestId('comeback-keep-plan').click();
   await page.getByTestId('dashboard-primary-action').click();
   await ensureSessionStarted(page);
   // Progresja po górze zakresu z samą MC = +2,5 kg DOCIĄŻENIA (nie masa ciała + 2,5).

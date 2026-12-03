@@ -105,6 +105,8 @@ export {
 // Codzienne poranne przypomnienie o treningu (tylko w dni treningowe).
 export { dailyTrainingReminder } from "./daily-reminder";
 export { reducedModeEndingPush, vacationEndingPush } from "./reduced-mode-push";
+// Etap 5 v3: przypomnienia po przerwie (push dzień 4 i 8, e-mail dzień 14).
+export { comebackReminder } from "./comeback-reminder";
 // WP-D D4: po miesiącu treningu jednorazowe "dodaj fotkę sylwetki" (push + dzwonek).
 export { photoReminder } from "./photo-reminder";
 export { activityRollup } from "./activity-rollup";

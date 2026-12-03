@@ -25,7 +25,7 @@ const KEY_LABEL = "email-unsubscribe-v1";
 
 /** Zakres wypisu = klucz notificationPrefs, który POST ustawia na false.
  *  2026-09-29: + announcementEmails (broadcast admina), osobny token i link. */
-export type UnsubscribeScope = "weeklyDigest" | "announcementEmails";
+export type UnsubscribeScope = "weeklyDigest" | "announcementEmails" | "comebackReminder";
 
 const SCOPES: Record<UnsubscribeScope, {
   token: string;
@@ -51,10 +51,21 @@ const SCOPES: Record<UnsubscribeScope, {
     donePl: "Ogłoszenia e-mail są wyłączone. Włączysz je z powrotem w aplikacji: Profil, Powiadomienia.",
     doneEn: "Announcement emails are turned off. You can turn them back on in the app: Profile, Notifications.",
   },
+  // Etap 5 v3: przypomnienia po przerwie (push + jeden e-mail), jeden przełącznik.
+  comebackReminder: {
+    token: "comeback_reminder",
+    query: "comeback",
+    confirmPl: "Wyłączyć przypomnienia po przerwie w treningach ze Strength Save?",
+    confirmEn: "Turn off reminders after a break in training from Strength Save?",
+    donePl: "Przypomnienia po przerwie są wyłączone. Włączysz je z powrotem w aplikacji: Profil, Powiadomienia.",
+    doneEn: "Reminders after a break are turned off. You can turn them back on in the app: Profile, Notifications.",
+  },
 };
 
-export const scopeFromQuery = (value: unknown): UnsubscribeScope =>
-  value === SCOPES.announcementEmails.query ? "announcementEmails" : "weeklyDigest";
+export const scopeFromQuery = (value: unknown): UnsubscribeScope => {
+  if (value === SCOPES.announcementEmails.query) return "announcementEmails";
+  return value === SCOPES.comebackReminder.query ? "comebackReminder" : "weeklyDigest";
+};
 
 export const deriveUnsubscribeKey = (pepper: string): Buffer =>
   createHmac("sha256", pepper).update(KEY_LABEL).digest();

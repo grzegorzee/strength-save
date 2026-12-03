@@ -11,6 +11,55 @@
 
 ## DECYZJE
 
+### 2026-12-03: ekran powrotu i przypomnienia po przerwie (etap 5 budowy v3)
+
+Makiety zaakceptowane przez właściciela 2026-12-03 („Dobrze, że jesteś”, push
+w dniu 4 i 8, e-mail w dniu 14, potem cisza).
+
+- **Ekran powrotu na „Dzisiaj”** pokazuje się po co najmniej 7 dniach od
+  ostatniego ukończonego treningu, gdy w tym czasie przepadła co najmniej
+  jedna zaplanowana sesja (kto trenuje raz w tygodniu, nie „wraca” co tydzień;
+  wyłapała to kontrola przed wysyłką). Staje W MIEJSCU karty dnia (jeden główny
+  przycisk na ekranie). Znika po wyborze: „Zacznij lżej” albo „Wolę zacząć jak
+  w planie”. Milczy przy żywym szkicu treningu, urlopie i trybie lżejszym.
+  Karta zaległości ustępuje mu miejsca (jeden komunikat o przerwie naraz).
+- **„Zacznij lżej” nie ma własnego mechanizmu.** Zapisuje dni przerwy jako
+  pauzę trybu lżejszego (`reducedMode`, od dnia po ostatnim treningu do
+  wczoraj), więc działa istniejąca rampa powrotu: pierwsza sesja ćwiczenia ok.
+  85%, druga ok. 92%, potem pełny ciężar. Zaległości z dni przerwy znikają,
+  starsze są odpuszczane jak przy „Kontynuuj od dziś”. Tekst na ekranie podaje
+  85% i 92% (makieta mówiła „10% niższe”, co nie byłoby prawdą).
+- **Powód przerwy jest opcjonalny i nigdzie się nie zapisuje.** Wybór pokazuje
+  pasującą zmianę: brak czasu / plan za ciężki → nowy plan, choroba / kontuzja
+  → tryb lżejszy, wyjazd → urlop.
+- **Przypomnienia (`comebackReminder`, Functions):** bieg co godzinę, wysyłka
+  o 18:00 czasu użytkownika (poranny push w dniu treningu zostaje o 07:00).
+  Dni 4–7: push, dni 8–13: drugi push, dni 14–20: jeden e-mail, od dnia 21
+  cisza. Warunki: aktywny plan, co najmniej jedna opuszczona zaplanowana sesja,
+  dziś bez urlopu i trybu lżejszego, konto aktywne. E-mail tylko ze zgodą
+  marketingową (`consents.marketingGranted`).
+- **Jeden przełącznik** w Profil → Powiadomienia: „Przypomnienia po przerwie”
+  (`notificationPrefs.comebackReminder`, brak pola = włączone). Link „Wypisz
+  się” w mailu wyłącza ten sam przełącznik (nowy zakres wypisu `comeback`).
+- **Znacznik wysyłki** `users/{uid}.comebackReminder = { anchor, sent }` jest
+  przypięty do daty ostatniego treningu, więc po treningu zeruje się sam.
+  Leży na dokumencie użytkownika (reguły `users` sprawdzają tylko zmienione
+  pola, klient nie może go zapisać); `training_plans` ma `hasOnly` na całym
+  dokumencie, więc tam pola serwera dodać nie wolno.
+- **Świadome uproszczenia względem makiety:** push bez „45 minut” i bez liczby
+  tygodni serii, mail bez kafli statystyk i bez linku „zmień plan na 2 dni”
+  (backend nie liczy serii tak jak aplikacja, a nie piszemy liczb, których nie
+  umiemy potwierdzić).
+- **Dwa scenariusze wydaniowe (R3 urlop, R4 masa ciała)** skaczą o tydzień z
+  opuszczonymi sesjami, więc trafiają teraz na ekran powrotu. Wybierają „jak w
+  planie” i sprawdzają dalej to samo co wcześniej.
+- Bramki: Vitest 5098, Functions 979, typecheck, lint (0 błędów), e2e mock
+  454/454 (w tym nowy `e2e/comeback.spec.ts`), budżet paczki 1 388 709 B.
+  Natywnie: symulator iOS 26.5 i emulator Androida API 35 (ekran powrotu,
+  „Zacznij lżej” i powrót karty sesji).
+- **Wydanie:** Functions + web. Aplikacje ze sklepów dostaną ekran w 1.1.0;
+  push i e-mail działają od razu, bo wychodzą z serwera.
+
 ### 2026-12-03: superserie w planie i w treningu (etap 4 budowy v3)
 
 Makiety zaakceptowane przez właściciela 2026-12-03 (ramka z przerywanym

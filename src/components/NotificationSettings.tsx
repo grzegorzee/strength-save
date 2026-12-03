@@ -33,6 +33,7 @@ const PREF_LABEL_KEYS: Record<NotificationPrefKey, { label: TranslationKey; desc
   prPush: { label: 'settings.notif.prPush', desc: 'settings.notif.prPushDesc' },
   photoReminder: { label: 'settings.notif.photoReminder', desc: 'settings.notif.photoReminderDesc' },
   modeEnding: { label: 'settings.notif.modeEnding', desc: 'settings.notif.modeEndingDesc' },
+  comebackReminder: { label: 'settings.notif.comeback', desc: 'settings.notif.comebackDesc' },
   announcements: { label: 'settings.notif.announcements', desc: 'settings.notif.announcementsDesc' },
   announcementEmails: { label: 'settings.notif.announcementEmails', desc: 'settings.notif.announcementEmailsDesc' },
   weeklyDigest: { label: 'settings.notif.weeklyDigest', desc: 'settings.notif.weeklyDigestDesc' },

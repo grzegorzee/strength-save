@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfettiBurst } from '@/components/ConfettiBurst';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -17,6 +17,8 @@ import { AddCardioDialog } from '@/components/AddCardioDialog';
 import { WeekCard } from '@/components/WeekCard';
 import { LapseTray } from '@/components/LapseTray';
 import { LapseStatusCard } from '@/components/LapseStatusCard';
+import { ComebackCard, type ComebackFollowUp } from '@/components/ComebackCard';
+import { buildComebackWindow, detectComeback } from '@/lib/comeback';
 import { collectLapsedDates, detectLapse } from '@/lib/lapse-detection';
 import { ReducedModeDialog } from '@/components/ReducedModeDialog';
 import { buildReducedMode, isReducedModeActive, type ReducedModeLevel } from '@/lib/reduced-mode';
@@ -631,6 +633,65 @@ const Dashboard = () => {
 
   // Tryb urlopu (spec C4): dialog + badge; kolizja z C3 rozstrzygana w dialogach.
   const [vacationOpen, setVacationOpen] = useState(false);
+
+  // Ekran powrotu (etap 5 v3): po tygodniu bez treningu „Dzisiaj" wita zamiast
+  // wypominać zaległości. Milczy przy żywym szkicu i przy zgłoszonej przerwie.
+  const [comebackDismissed, setComebackDismissed] = useState<string | null>(() => {
+    try { return window.localStorage.getItem('fittracker_comeback_dismissed_v1'); } catch { return null; }
+  });
+  const [comebackBusy, setComebackBusy] = useState(false);
+  const comeback = useMemo(() => {
+    if (!planStarted || !isLoaded || !planIsLoaded || localDraft || planEndedByStatus) return null;
+    return detectComeback({
+      completedDates: aggregate ? aggregate.completedDates : selectCompletedWorkouts(workouts).map((workout) => workout.date),
+      todayISO,
+      reducedMode,
+      vacation,
+      dismissedAnchor: comebackDismissed,
+      isPlannedDate: (dateISO) => {
+        const date = parseLocalDateSafe(dateISO);
+        return !!date
+          && (!planStartDate || dateISO >= planStartDate)
+          && !isPlannedDateBlocked(dateISO, blockContext)
+          && !!getScheduledTrainingForDate(trainingPlan, date, scheduleOverrides, planStartDate);
+      },
+    });
+  }, [planStarted, isLoaded, planIsLoaded, localDraft, planEndedByStatus, aggregate, workouts, todayISO, reducedMode, vacation, comebackDismissed, planStartDate, blockContext, trainingPlan, scheduleOverrides]);
+  const comebackTodayEntry = comeback && !isPlannedDateBlocked(todayISO, blockContext)
+    ? getScheduledTrainingForDate(trainingPlan, today, scheduleOverrides, planStartDate)
+    : null;
+  const handleComebackKeepPlan = () => {
+    if (!comeback) return;
+    setComebackDismissed(comeback.lastWorkoutDate);
+    try { window.localStorage.setItem('fittracker_comeback_dismissed_v1', comeback.lastWorkoutDate); } catch { /* noop */ }
+  };
+  // Lżejszy start = dni przerwy zapisane jako pauza: znikają zaległości z tych
+  // dni, a propozycje ciężarów idą istniejącą rampą powrotu (85% → 92% → 100%).
+  const handleComebackLighter = () => {
+    if (!comeback || comebackBusy) return;
+    setComebackBusy(true);
+    const pause = buildComebackWindow(comeback.lastWorkoutDate, todayISO);
+    void (async () => {
+      const result = await setReducedMode(pause);
+      if (result.success) {
+        // Czysty restart: starsze zaległości sprzed ostatniego treningu też odpuszczamy.
+        const older = collectLapsedDates({
+          planDays: trainingPlan, overrides: scheduleOverrides, workouts, todayISO, skippedDates, planStartDate,
+          reducedMode: pause, vacation,
+        });
+        if (older.length > 0) await skipPastDates(older);
+        toast({ title: t('comeback.toastLighter') });
+        // Dziś jest sesja: od razu podgląd dnia. W dzień wolny wraca karta „Następna sesja".
+        if (comebackTodayEntry) navigate('/day');
+      }
+      setComebackBusy(false);
+    })();
+  };
+  const handleComebackFollowUp = (action: ComebackFollowUp) => {
+    if (action === 'vacation') setVacationOpen(true);
+    else if (action === 'reducedMode') setReducedModeOpen(true);
+    else navigate('/new-plan');
+  };
   const handleVacationEnable = (startISO: string, days: number, activity: VacationActivity) => {
     setVacationOpen(false);
     const mode = buildVacationMode(startISO, days, activity);
@@ -848,8 +909,29 @@ const Dashboard = () => {
 
   // PRO-E T2: banery stanu w jednym slocie priorytetowym. Warunki i JSX 1:1
   // z dotychczasowych bloków — zmienia się wyłącznie miejsce renderu.
+  // Ekran powrotu staje W MIEJSCU karty dnia (makieta v3): najpierw decyzja
+  // „lżej czy jak w planie", dopiero po niej wraca karta sesji. Jeden główny
+  // przycisk na ekranie.
+  let comebackNode: ReactNode = null;
+  if (comeback) {
+    const nextEntry = comebackTodayEntry ? null : getNextScheduledTraining(trainingPlan, today, nextOptions);
+    const comebackDay = comebackTodayEntry
+      ? displayDayNameForDate(comebackTodayEntry.day.dayName, comebackTodayEntry.day.weekday, today, lang)
+      : nextEntry ? displayDayNameForDate(nextEntry.day.dayName, nextEntry.day.weekday, nextEntry.date, lang) : null;
+    comebackNode = (
+      <ComebackCard
+        daysAway={comeback.daysAway}
+        nextDayLabel={comebackDay}
+        busy={comebackBusy}
+        onStartLighter={handleComebackLighter}
+        onKeepPlan={handleComebackKeepPlan}
+        onFollowUp={handleComebackFollowUp}
+      />
+    );
+  }
   const statusEntries: StatusEntry[] = [];
-  if (lapse) {
+  // Zaległość ustępuje ekranowi powrotu: jeden komunikat o przerwie naraz.
+  if (lapse && !comeback) {
     statusEntries.push({
       id: 'lapse', priority: 90, node: (
         <LapseStatusCard
@@ -1003,6 +1085,7 @@ const Dashboard = () => {
 
       {/* Today's training card (PRO-E T3: hero zaraz pod powitaniem; typ zawsze
           jednym z training/completed/rest/preStart, więc wrapper nigdy nie jest pusty) */}
+      {comebackNode ?? (
       <div data-testid="dash-hero" className="space-y-3">
       {todayTraining.type === 'training' && (() => {
         // Z88: KAŻDY nieukończony dzisiejszy szkic = "Kontynuuj trening", także w pełni
@@ -1182,6 +1265,7 @@ const Dashboard = () => {
       )}
 
       </div>
+      )}
 
       {/* PRO-E T2/T3: slot stanu za kartą dnia */}
       {draftResume.resume && !todayContinueDraft && (

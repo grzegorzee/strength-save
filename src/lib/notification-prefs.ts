@@ -2,7 +2,7 @@
 // users/{uid}.notificationPrefs = WŁĄCZONE (jak dotąd dailyReminder !== false),
 // więc istniejące konta nie tracą żadnego powiadomienia po wydaniu.
 // Backend (functions) czyta te same klucze: dailyReminder, weeklyDigest,
-// photoReminder, modeEnding, prPush, announcements, announcementEmails.
+// photoReminder, modeEnding, comebackReminder, prPush, announcements, announcementEmails.
 // 2026-09-29: announcementEmails = osobna zgoda na ogłoszenia e-mail (broadcast
 // admina); ustawia ją też one-click unsubscribe z nagłówka List-Unsubscribe.
 
@@ -11,6 +11,7 @@ export const NOTIFICATION_PREF_KEYS = [
   'prPush',
   'photoReminder',
   'modeEnding',
+  'comebackReminder',
   'announcements',
   'announcementEmails',
   'weeklyDigest',
@@ -36,6 +37,8 @@ export const NOTIFICATION_PREF_CHANNELS: Record<NotificationPrefKey, readonly No
   prPush: ['push', 'inApp'],
   photoReminder: ['push', 'inApp'],
   modeEnding: ['push'],
+  // Etap 5 v3: push w dniu 4 i 8 przerwy + jeden e-mail w dniu 14 (zgoda marketingowa).
+  comebackReminder: ['push', 'email'],
   // Wyłączenie ogłoszeń = brak pusha; wpis w dzwonku zostaje (mirror adminSendPush).
   announcements: ['push', 'inApp'],
   announcementEmails: ['email'],
