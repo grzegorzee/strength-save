@@ -74,6 +74,56 @@ test.describe('Okno wyboru ćwiczeń v3', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  for (const viewport of [{ width: 393, height: 852 }, { width: 320, height: 568 }]) {
+    test(`filtry: zakładki Sprzęt i Ruch zawężają listę, arkusz nie skacze (${viewport.width}x${viewport.height})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await navigateAndWait(page, '/plan/edit');
+      await page.getByRole('button', { name: 'Dodaj ćwiczenie' }).first().click();
+      const picker = pickerOf(page);
+      await picker.getByTestId('picker-filters-button').click();
+      const sheet = page.getByTestId('picker-filters-sheet');
+      await expect(sheet).toBeVisible();
+      const sheetTop = async () => Math.round((await sheet.boundingBox())!.y);
+      // Animacja wjazdu arkusza musi się skończyć, zanim porównamy położenie.
+      await expect.poll(async () => { const a = await sheetTop(); await page.waitForTimeout(150); return a === await sheetTop(); }).toBe(true);
+      const top = await sheetTop();
+
+      await sheet.getByRole('tab', { name: /Sprzęt/ }).click();
+      await expect(sheet.getByTestId('picker-equipment-grid').getByRole('button')).toHaveCount(9);
+      expect(await sheetTop()).toBe(top);
+      await sheet.getByRole('button', { name: 'Hantle' }).click();
+      await sheet.getByRole('tab', { name: /Ruch/ }).click();
+      await expect(sheet.getByTestId('picker-movement-grid').getByRole('button')).toHaveCount(10);
+      expect(await sheetTop()).toBe(top);
+      await sheet.getByRole('button', { name: 'Wykrok', exact: true }).click();
+      await expect(sheet.getByRole('tab', { name: 'Sprzęt · 1' })).toBeVisible();
+      await expect(sheet.getByRole('tab', { name: 'Ruch · 1' })).toBeVisible();
+
+      // Nic w arkuszu nie wystaje w bok ani poza ekran; przyciski stopki są widoczne.
+      const layout = await sheet.evaluate((el) => ({
+        overflowX: el.scrollWidth > el.clientWidth + 1,
+        clipped: [...el.querySelectorAll<HTMLElement>('button, [role="tab"]')]
+          .filter((node) => node.offsetParent !== null && node.scrollWidth > node.clientWidth + 1)
+          .map((node) => node.textContent),
+        bottom: Math.round(el.getBoundingClientRect().bottom),
+      }));
+      expect(layout.overflowX).toBe(false);
+      expect(layout.clipped).toEqual([]);
+      expect(layout.bottom).toBeLessThanOrEqual(viewport.height);
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: testInfo.outputPath('v3-filtry-ruch.png') });
+
+      await sheet.getByRole('button', { name: /Pokaż wyniki/ }).click();
+      await expect(sheet).toBeHidden();
+      await expect(picker.getByTestId('picker-filters-count')).toHaveText('2');
+      await expect(picker.getByText('Wykroki bułgarskie', { exact: true })).toBeVisible();
+      await expect(picker.getByText('Wykroki w tył ze sztangą', { exact: true })).toHaveCount(0);
+      await expect(picker.getByText(/· Hantle$/).first()).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('v3-lista-po-filtrach.png') });
+    });
+  }
+
   test('edytor planu: zamiana zostaje pojedyncza (tap wybiera i zamyka)', async ({ page }) => {
     await navigateAndWait(page, '/plan/edit');
     const firstName = await page.locator('[data-testid^="exercise-name-"]').first().innerText();

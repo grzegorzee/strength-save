@@ -7,15 +7,20 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toggleButtonClasses } from '@/components/ui/chip-button';
 import { ExerciseThumb } from '@/components/exercises/ExerciseThumb';
-import { exerciseLibrary, categoryLabels, type LibraryExercise } from '@/data/exerciseLibrary';
+import {
+  exerciseLibrary, categoryLabels, EQUIPMENT_KEYS, MOVEMENT_KEYS,
+  type LibraryExercise, type ExerciseEquipment, type ExerciseMovement,
+} from '@/data/exerciseLibrary';
 import type { CustomExercise, CustomExerciseInput } from '@/hooks/useCustomExercises';
 import { Search, Plus, UserPlus, Loader2, ChevronDown, SlidersHorizontal, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/contexts/LanguageContext';
+import type { TranslationKey } from '@/i18n';
 import { localizeCategory, localizeExerciseName } from '@/data/exercise-i18n';
 import { matchesQuery } from '@/lib/search-utils';
 import { toast } from '@/hooks/use-toast';
@@ -27,6 +32,19 @@ const RECENT_LIMIT = 5;
 
 type Category = LibraryExercise['category'];
 const CATEGORY_KEYS = Object.keys(categoryLabels) as Category[];
+type FilterTab = 'muscles' | 'equipment' | 'movement';
+
+// Własne ćwiczenia nie mają pola sprzętu; flaga masy ciała wystarcza, żeby
+// filtr „Masa ciała" ich nie gubił. Reszta własnych znika przy filtrze sprzętu.
+const equipmentOf = (ex: LibraryExercise): ExerciseEquipment | undefined =>
+  ex.equipment ?? (ex.isBodyweight ? 'bodyweight' : undefined);
+
+const toggleInSet = <T,>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
+  const next = new Set(set);
+  if (next.has(value)) next.delete(value);
+  else next.add(value);
+  return next;
+};
 
 // Kafel filtra = ten sam wzór co dotychczasowa siatka partii (X35a WP-A).
 const filterTileClasses = (on: boolean) => cn(
@@ -81,7 +99,11 @@ export const ExercisePicker = ({
   const [searchFocused, setSearchFocused] = useState(false);
   // v3: partie jako zbiór (można łączyć); pusty zbiór = wszystkie.
   const [muscles, setMuscles] = useState<ReadonlySet<Category>>(() => new Set(initialCategory ? [initialCategory] : []));
+  // Etap 2: sprzęt i wzorzec ruchu. W zakładce opcje się sumują (lub), między zakładkami zawężają (i).
+  const [equipment, setEquipment] = useState<ReadonlySet<ExerciseEquipment>>(() => new Set());
+  const [movement, setMovement] = useState<ReadonlySet<ExerciseMovement>>(() => new Set());
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterTab, setFilterTab] = useState<FilterTab>('muscles');
   const [picked, setPicked] = useState<LibraryExercise | null>(null);
   const multiple = Boolean(onPickMany);
   const [selected, setSelected] = useState<LibraryExercise[]>([]);
@@ -98,7 +120,10 @@ export const ExercisePicker = ({
     setSearch('');
     setSearchFocused(false);
     setMuscles(new Set(initialCategory ? [initialCategory] : []));
+    setEquipment(new Set());
+    setMovement(new Set());
     setFiltersOpen(false);
+    setFilterTab('muscles');
     setPicked(null);
     setSelected([]);
     // Nierozstrzygnięty zapis zachowujemy także po zamknięciu pickera. Dzięki
@@ -115,9 +140,12 @@ export const ExercisePicker = ({
   const matchesFilters = (ex: LibraryExercise) => {
     if (excluded.has(ex.name)) return false;
     const matchesCategory = muscles.size === 0 || muscles.has(ex.category);
+    const exEquipment = equipmentOf(ex);
+    const matchesEquipment = equipment.size === 0 || (exEquipment !== undefined && equipment.has(exEquipment));
+    const matchesMovement = movement.size === 0 || (ex.movement !== undefined && movement.has(ex.movement));
     // Szukamy bez polskich znaków po nazwie PL, EN oraz kategorii.
     const matchesSearch = matchesQuery(search, [ex.name, localizeExerciseName(ex.name, 'en'), localizeCategory(ex.category, lang)]);
-    return matchesCategory && matchesSearch;
+    return matchesCategory && matchesEquipment && matchesMovement && matchesSearch;
   };
   const matchingCustom = (customExercises ?? []).filter(matchesFilters);
   const matchingLibrary = exerciseLibrary.filter(matchesFilters);
@@ -142,15 +170,29 @@ export const ExercisePicker = ({
   const filtered = matchingLibrary.filter((ex) => !recentShown.has(ex.name));
   const totalResults = recent.length + filteredCustom.length + filtered.length;
 
-  const toggleMuscle = (key: Category) => {
-    setMuscles((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggleMuscle = (key: Category) => setMuscles((prev) => toggleInSet(prev, key));
+  const equipmentLabel = (key: ExerciseEquipment) => t(`picker.equipment.${key}` as TranslationKey);
+  const movementLabel = (key: ExerciseMovement) => t(`picker.movement.${key}` as TranslationKey);
+  // Aktywne filtry w stałej kolejności (partie, sprzęt, ruch): kafle nad listą i licznik na przycisku.
+  const activeFilters: { id: string; label: string; remove: () => void }[] = [
+    ...CATEGORY_KEYS.filter((key) => muscles.has(key)).map((key) => ({
+      id: `muscle-${key}`, label: localizeCategory(key, lang), remove: () => toggleMuscle(key),
+    })),
+    ...EQUIPMENT_KEYS.filter((key) => equipment.has(key)).map((key) => ({
+      id: `equipment-${key}`, label: equipmentLabel(key), remove: () => setEquipment((prev) => toggleInSet(prev, key)),
+    })),
+    ...MOVEMENT_KEYS.filter((key) => movement.has(key)).map((key) => ({
+      id: `movement-${key}`, label: movementLabel(key), remove: () => setMovement((prev) => toggleInSet(prev, key)),
+    })),
+  ];
+  const clearFilters = () => {
+    setMuscles(new Set());
+    setEquipment(new Set());
+    setMovement(new Set());
   };
-  const activeFilters = CATEGORY_KEYS.filter((key) => muscles.has(key));
+  const tabLabel = (key: FilterTab, count: number) => (
+    count > 0 ? `${t(`picker.filter.${key}` as TranslationKey)} · ${count}` : t(`picker.filter.${key}` as TranslationKey)
+  );
 
   const isSelected = (ex: LibraryExercise) => (multiple
     ? selected.some((item) => item.name === ex.name)
@@ -262,9 +304,12 @@ export const ExercisePicker = ({
           <span className="mt-0.5 block text-xs text-muted-foreground truncate">
             {localizeCategory(ex.category, lang)}
             {' · '}
-            {ex.isBodyweight
-              ? t('picker.bodyweight')
-              : ex.type === 'compound' ? t('planbuilder.compound') : t('planbuilder.isolation')}
+            {/* Biblioteka: sprzęt. Własne ćwiczenie bez tego pola: dawny podpis (masa ciała / typ). */}
+            {ex.equipment
+              ? equipmentLabel(ex.equipment)
+              : ex.isBodyweight
+                ? t('picker.bodyweight')
+                : ex.type === 'compound' ? t('planbuilder.compound') : t('planbuilder.isolation')}
           </span>
         </span>
         {multiple && on ? (
@@ -354,15 +399,15 @@ export const ExercisePicker = ({
               filtry jako kafle do zdjęcia jednym tapnięciem. */}
           {activeFilters.length > 0 && (
             <div className="flex flex-wrap gap-1.5" data-testid="picker-active-filters">
-              {activeFilters.map((key) => (
+              {activeFilters.map((filter) => (
                 <button
-                  key={key}
+                  key={filter.id}
                   type="button"
-                  aria-label={t('picker.removeFilter', { name: localizeCategory(key, lang) })}
-                  onClick={() => toggleMuscle(key)}
+                  aria-label={t('picker.removeFilter', { name: filter.label })}
+                  onClick={filter.remove}
                   className={cn(filterTileClasses(true), 'gap-1.5 px-3')}
                 >
-                  {localizeCategory(key, lang)}
+                  {filter.label}
                   <X className="h-3.5 w-3.5" />
                 </button>
               ))}
@@ -377,7 +422,7 @@ export const ExercisePicker = ({
               className="w-full gap-1.5"
               onClick={() => setCustomForm({
                 name: search.trim(),
-                category: activeFilters[0] ?? 'chest',
+                category: CATEGORY_KEYS.find((key) => muscles.has(key)) ?? 'chest',
                 isBodyweight: false,
                 type: 'compound',
               })}
@@ -550,27 +595,67 @@ export const ExercisePicker = ({
               <SheetDescription className="sr-only">{t('picker.filtersDescription')}</SheetDescription>
             </SheetHeader>
 
-            <p className="mt-4 text-[11px] uppercase tracking-widest text-muted-foreground">{t('picker.filter.muscles')}</p>
-            <div className="mt-2 grid grid-cols-3 gap-1.5" data-testid="picker-category-grid">
-              {CATEGORY_KEYS.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={muscles.has(key)}
-                  onClick={() => toggleMuscle(key)}
-                  className={filterTileClasses(muscles.has(key))}
-                >
-                  {localizeCategory(key, lang)}
-                </button>
-              ))}
-            </div>
+            {/* Zakładki z ui/tabs (jak w Postępach). Stała wysokość treści: arkusz nie
+                skacze przy zmianie zakładki (najdłuższa siatka ma 5 rzędów kafli). */}
+            <Tabs value={filterTab} onValueChange={(value) => setFilterTab(value as FilterTab)} className="mt-4">
+              <TabsList className="w-full">
+                <TabsTrigger value="muscles" className="min-w-0 flex-1 text-xs">{tabLabel('muscles', muscles.size)}</TabsTrigger>
+                <TabsTrigger value="equipment" className="min-w-0 flex-1 text-xs">{tabLabel('equipment', equipment.size)}</TabsTrigger>
+                <TabsTrigger value="movement" className="min-w-0 flex-1 text-xs">{tabLabel('movement', movement.size)}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="muscles" className="mt-3 min-h-[15.5rem]">
+                <div className="grid grid-cols-3 gap-1.5" data-testid="picker-category-grid">
+                  {CATEGORY_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={muscles.has(key)}
+                      onClick={() => toggleMuscle(key)}
+                      className={filterTileClasses(muscles.has(key))}
+                    >
+                      {localizeCategory(key, lang)}
+                    </button>
+                  ))}
+                </div>
+              </TabsContent>
+              <TabsContent value="equipment" className="mt-3 min-h-[15.5rem]">
+                <div className="grid grid-cols-2 gap-1.5" data-testid="picker-equipment-grid">
+                  {EQUIPMENT_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={equipment.has(key)}
+                      onClick={() => setEquipment((prev) => toggleInSet(prev, key))}
+                      className={filterTileClasses(equipment.has(key))}
+                    >
+                      {equipmentLabel(key)}
+                    </button>
+                  ))}
+                </div>
+              </TabsContent>
+              <TabsContent value="movement" className="mt-3 min-h-[15.5rem]">
+                <div className="grid grid-cols-2 gap-1.5" data-testid="picker-movement-grid">
+                  {MOVEMENT_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={movement.has(key)}
+                      onClick={() => setMovement((prev) => toggleInSet(prev, key))}
+                      className={filterTileClasses(movement.has(key))}
+                    >
+                      {movementLabel(key)}
+                    </button>
+                  ))}
+                </div>
+              </TabsContent>
+            </Tabs>
 
-            <div className="mt-5 flex gap-2">
+            <div className="mt-3 flex gap-2">
               <Button
                 variant="outline"
                 className="min-h-11 flex-1"
                 disabled={activeFilters.length === 0}
-                onClick={() => setMuscles(new Set())}
+                onClick={clearFilters}
               >
                 {t('picker.clearFilters')}
               </Button>

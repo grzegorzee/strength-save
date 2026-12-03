@@ -394,3 +394,93 @@ describe('ExercisePicker v3', () => {
     expect((onPickMany.mock.calls[0][0] as LibraryExercise[]).map((exercise) => exercise.name)).toEqual(['Mój wynalazek']);
   });
 });
+
+// v3, etap 2: zakładki Sprzęt i Ruch w arkuszu filtrów + podtytuł „Partia · Sprzęt".
+describe('ExercisePicker v3: filtry sprzętu i ruchu', () => {
+  const BENCH = 'Wyciskanie sztangi na ławce płaskiej';
+  const SQUAT = 'Przysiad ze sztangą (High Bar)';
+  const ROW = 'Wiosłowanie hantlami na ławce (przodem)';
+  const SLED = 'Pchanie sań (Sled Push)';
+  const openSheet = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
+    return screen.getByTestId('picker-filters-sheet');
+  };
+  // Radix Tabs przełącza na mousedown (klik w jsdom nie wystarcza).
+  const openTab = (sheet: HTMLElement, name: RegExp) => {
+    const tab = within(sheet).getByRole('tab', { name });
+    fireEvent.mouseDown(tab, { button: 0 });
+    fireEvent.click(tab);
+  };
+
+  it('podtytuł wiersza: partia i sprzęt', () => {
+    renderPicker();
+    expect(screen.getByText('Klatka piersiowa · Sztanga')).toBeTruthy();
+    expect(screen.getByText('Plecy · Hantle')).toBeTruthy();
+    expect(screen.getByText('Kondycja · Inne')).toBeTruthy();
+  });
+
+  it('własne ćwiczenie bez sprzętu zachowuje dawny podtytuł (typ)', () => {
+    renderPicker({ customExercises: [{ id: 'c1', name: 'Mój wynalazek', category: 'arms', type: 'isolation', isBodyweight: false }] });
+    expect(screen.getByText('Ramiona · Izolacja')).toBeTruthy();
+  });
+
+  it('zakładka Sprzęt zawęża listę; licznik na zakładce i na przycisku', () => {
+    renderPicker();
+    const sheet = openSheet();
+    expect(within(sheet).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Mięśnie', 'Sprzęt', 'Ruch']);
+    openTab(sheet, /Sprzęt/);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Sztanga' }));
+    expect(within(sheet).getByRole('tab', { name: /Sprzęt/ }).textContent).toBe('Sprzęt · 1');
+    expect(screen.getByText(BENCH)).toBeTruthy();
+    expect(screen.getByText(SQUAT)).toBeTruthy();
+    expect(screen.queryByText(ROW)).toBeNull();
+    expect(screen.queryByText(SLED)).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'Pokaż wyniki (2)' })).toBeTruthy();
+  });
+
+  it('filtry łączą się między zakładkami (i), a w zakładce sumują (lub)', () => {
+    renderPicker();
+    const sheet = openSheet();
+    openTab(sheet, /Sprzęt/);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Sztanga' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Hantle' }));
+    expect(screen.getByText(ROW)).toBeTruthy();
+    openTab(sheet, /Ruch/);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Przysiad' }));
+    expect(screen.getByText(SQUAT)).toBeTruthy();
+    expect(screen.queryByText(BENCH)).toBeNull();
+    expect(screen.queryByText(ROW)).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'Pokaż wyniki (1)' })).toBeTruthy();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Wyczyść' }));
+    expect(screen.getByText(BENCH)).toBeTruthy();
+    expect(within(sheet).getByRole('tab', { name: /Sprzęt/ }).textContent).toBe('Sprzęt');
+  });
+
+  it('aktywne filtry wszystkich grup są kaflami nad listą; zdjęcie kafla zdejmuje filtr', () => {
+    renderPicker({ initialCategory: 'legs' });
+    const sheet = openSheet();
+    openTab(sheet, /Ruch/);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Przysiad' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Pokaż wyniki (1)' }));
+    expect(screen.getByTestId('picker-filters-count').textContent).toBe('2');
+    const chips = screen.getByTestId('picker-active-filters');
+    expect(within(chips).getByRole('button', { name: 'Usuń filtr: Nogi' })).toBeTruthy();
+    fireEvent.click(within(chips).getByRole('button', { name: 'Usuń filtr: Przysiad' }));
+    expect(screen.getByTestId('picker-filters-count').textContent).toBe('1');
+  });
+
+  it('własne ćwiczenie bez opisu sprzętu znika przy filtrze sprzętu, ale „Masa ciała" je łapie po fladze', () => {
+    renderPicker({
+      customExercises: [
+        { id: 'c1', name: 'Mój drążek', category: 'back', type: 'compound', isBodyweight: true },
+        { id: 'c2', name: 'Moja maszyna', category: 'back', type: 'compound', isBodyweight: false },
+      ],
+    });
+    const sheet = openSheet();
+    openTab(sheet, /Sprzęt/);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Masa ciała' }));
+    expect(screen.getByText('Mój drążek')).toBeTruthy();
+    expect(screen.queryByText('Moja maszyna')).toBeNull();
+  });
+});

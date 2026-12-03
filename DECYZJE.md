@@ -11,6 +11,41 @@
 
 ## DECYZJE
 
+### 2026-12-03: wybór ćwiczeń v3 (etapy 1–2 budowy v3)
+
+Zgoda właściciela na propozycję v3: układ wyboru ćwiczeń z v1, przyciski i
+komponenty takie, jakie już mamy. Niczego nie usuwamy.
+
+- **Wiersz ćwiczenia:** miniatura (kadr z animacji, przy braku ikona hantli),
+  nazwa do dwóch linii, pod spodem „Partia · Sprzęt”. Te same miniatury w Bazie
+  ćwiczeń.
+- **Kilka naraz:** przy dodawaniu (edytor planu, kreator planu, plan podopiecznej,
+  dodatkowe ćwiczenie w treningu) tap zaznacza, stopka pokazuje „Wybrane: N” i
+  „Dodaj N”. Zapis idzie jednym wywołaniem (jeden zapis planu, jeden zapis
+  draftu), więc dwa szybkie dodania nie nadpisują się nawzajem.
+- **Zamiana ćwiczenia zostaje pojedyncza** (tap = zamiana), bez stopki.
+- **Ostatnio używane:** do 5 pozycji z ukończonych treningów nad resztą listy,
+  tylko przy pustym polu szukania.
+- **Filtry:** jeden przycisk z licznikiem otwiera arkusz od dołu z zakładkami
+  Mięśnie / Sprzęt / Ruch. W grupie łączą się „lub”, między grupami „i”. Aktywne
+  filtry widać jako zdejmowane etykiety pod polem szukania. Arkusz jest
+  zagnieżdżony (`Sheet nested`): nie zamyka okna wyboru i leży nad nim.
+- **Dane:** każde z 379 ćwiczeń biblioteki ma `equipment` (9 wartości) i
+  `movement` (10 wartości); test pilnuje kompletności i poprawności słownika.
+  Ćwiczenia własne nie mają tych pól: filtr sprzętu traktuje „masa ciała” z
+  istniejącej flagi, reszta wypada z filtra sprzętu i ruchu.
+- **Niezmienione:** własne ćwiczenie (formularz i zapis), szukanie bez polskich
+  znaków, zamiana z podpowiedziami, identyfikatory ćwiczeń w dniu (kolejne,
+  unikalne), limit i kolejność w planie.
+- Bramki: Vitest 4948, typecheck, lint (0 błędów), e2e mock 441/441, budżet
+  paczki OK. Natywnie: symulator iOS 26.5 i emulator Androida API 35 (lista z
+  miniaturami, „Ostatnio używane”, stopka „Dodaj 2”, arkusz filtrów z zakładkami).
+- **Wydanie:** tylko web. Aplikacje ze sklepów dostaną to w 1.1.0, bo to nowa
+  funkcja, nie poprawka (`docs/LIVE-UPDATES.md` §1).
+- **Dług:** paczka startowa ma 1 533 230 B przy limicie 1 536 000 B. Oba języki
+  ładują się od razu; następne etapy dopiszą teksty i limit pęknie. Rozwiązanie
+  w PLAN.md: doładowywać nieaktywny język (ok. −150 KB).
+
 ### 2026-12-03: rozgrzewka sama przewija się do aktywnego ćwiczenia
 
 Zgłoszenie właściciela: przy przeklikiwaniu „Dalej” lista stała w miejscu.
