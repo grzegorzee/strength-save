@@ -5,7 +5,7 @@
   "historicalDeliverySnapshot": "release/history/release-train-before-launch-audit.json",
   "product": {
     "name": "Strength Save",
-    "version": "1.0.3",
+    "version": "1.1.0",
     "accent": "#CCFC22",
     "canonicalUnit": "kg",
     "languages": [
@@ -41,11 +41,10 @@
     "priorDeliveryEvidence": "audit/release-2026-09-09/backend-phase2.receipt.json"
   },
   "ios": {
-    "version": "1.0.3",
-    "build": 155,
-    "state": "testflight-delivered-verified",
-    "priorDeliveryEvidence": "release/ios/testflight-153.json",
-    "deliveryEvidence": "release/ios/testflight-155.json",
+    "version": "1.1.0",
+    "build": 156,
+    "state": "source-version-requires-current-delivery-verification",
+    "priorDeliveryEvidence": "release/ios/testflight-155.json",
     "appStoreReview": {
       "version": "1.0.3",
       "state": "WAITING_FOR_REVIEW",
@@ -53,10 +52,10 @@
     }
   },
   "android": {
-    "version": "1.0.3",
-    "versionCode": 59,
+    "version": "1.1.0",
+    "versionCode": 60,
     "artifact": "android/app/build/outputs/bundle/release/app-release.aab",
-    "state": "internal-delivered-verified",
+    "state": "source-version-requires-current-delivery-verification",
     "playDeliveryEvidence": "release/android/production-2026-10-05-59/play-production.json",
     "internalTestUrl": "https://play.google.com/apps/internaltest/4699979891077312306",
     "storeListingDefaultLanguage": "en-US",
@@ -69,12 +68,11 @@
       "checkCommand": "uv run scripts/google_play_check.py --expect-version 57"
     },
     "billingReadiness": "RevenueCat connected; Play products blocked by missing merchant payments profile",
-    "priorDeliveryEvidence": "release/android/internal-2026-09-30-57/artifact.json",
+    "priorDeliveryEvidence": "release/android/production-2026-10-05-59/artifact.json",
     "internalDeliveryEvidence": "release/android/production-2026-10-05-59/play-internal.json",
     "artifactEvidence": "release/android/production-2026-10-05-59/artifact.json",
     "sha256": "8de94ec2927b9b6708899b01690cbf1283c2d0f62036230bacc79af77f54268a",
     "productionCommittedAt": "2026-10-05",
-    "deliveryEvidence": "release/android/production-2026-10-05-59/artifact.json",
     "productionState": "production-committed-2026-10-05 (Google review/publikacja)"
   },
   "garmin": {

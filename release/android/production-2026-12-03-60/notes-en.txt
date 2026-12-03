@@ -1,0 +1,6 @@
+What's new in 1.1.0:
+• Themes: Onyx, Carbon, Midnight, Ember and the light Paper. Pick one in Profile, under Appearance.
+• Supersets: link exercises in your plan. During a workout the rest timer starts only after the full round.
+• New exercise picker: thumbnails, add several at once, recently used, equipment and movement filters.
+• Coming back after a break: the app suggests a lighter start and reminds you about your plan.
+• Bottom menu and bars with a glass effect.

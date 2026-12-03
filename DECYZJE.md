@@ -59,6 +59,11 @@ w dniu 4 i 8, e-mail w dniu 14, potem cisza).
   „Zacznij lżej” i powrót karty sesji).
 - **Wydanie:** Functions + web. Aplikacje ze sklepów dostaną ekran w 1.1.0;
   push i e-mail działają od razu, bo wychodzą z serwera.
+- Wynik 2026-12-03: pre-push e2e na emulatorach 35/35. Functions: `comebackReminder`
+  utworzona, `emailUnsubscribe` zaktualizowana. Pierwsze wdrożenie skończyło się
+  błędem na nietkniętej `dailyErrorDigest` (nie ustawiło uprawnień wywołania);
+  ponowne wdrożenie tylko tej funkcji przeszło. Web na żywo `index-DX0ZXY6a.js`,
+  zero błędów backendu z ostatniej godziny.
 
 ### 2026-12-03: superserie w planie i w treningu (etap 4 budowy v3)
 
@@ -100,6 +105,8 @@ obwodzie).
   iOS 26.5 i emulator Androida API 35 (ramka w treningu w Onyksie i Papierze,
   brak przerwy po A1 z przewinięciem do A2, przerwa po A2, edycja planu).
 - **Wydanie:** tylko web. Aplikacje ze sklepów dostaną to w 1.1.0.
+- Wynik 2026-12-03: pre-push e2e 35/35, web na żywo `index-D3xgjK17.js`, kontrola
+  na GitHubie dla `e715b6c7` zielona.
 
 ### 2026-12-03: szkło pływających pasków (etap 3b budowy v3)
 
@@ -129,6 +136,10 @@ da się w WebView; prawdziwe szkło systemowe idzie osobnym etapem po 1.1.0.
   paczki bez zmian. Natywnie: symulator iOS 26.5 i emulator Androida API 35
   (trening z paskiem przerwy w Onyksie, Papierze i Żarze, „Wstecz” w Papierze,
   „Dzisiaj” w Północy).
+- **Wydanie 2026-12-03:** tylko web, jednym wdrożeniem po pushu `5297251a`
+  (motywy, słownik na żądanie i szkło razem). Kontrola na GitHubie dla tego
+  commita została anulowana przez następny push; `e715b6c7` zawiera te zmiany
+  i jest zielony. Aplikacje ze sklepów dostaną to w 1.1.0.
 
 ### 2026-12-03: słownik języka ładowany na żądanie (etap 3a budowy v3)
 
@@ -154,6 +165,10 @@ Po motywach paczka startowa przekroczyła budżet o 240 B (1 536 240 przy limici
   pobiera jeden słownik, zmiana języka dociąga drugi, po odświeżeniu znów
   jeden. Natywnie: prawdziwa paczka startuje na symulatorze iOS i emulatorze
   Androida (ekran logowania), a w trybie demo oba języki.
+- **Wydanie 2026-12-03:** tylko web, jednym wdrożeniem po pushu `5297251a`
+  (motywy, słownik na żądanie i szkło razem). Kontrola na GitHubie dla tego
+  commita została anulowana przez następny push; `e715b6c7` zawiera te zmiany
+  i jest zielony. Aplikacje ze sklepów dostaną to w 1.1.0.
 
 ### 2026-12-03: motywy (etap 3 budowy v3)
 
@@ -209,6 +224,10 @@ dotychczasowym wyborem koloru przewodniego.
   kodzie sprzed tej zmiany): karta „Następna sesja” i pole kg aktywnej serii
   rysują się z ubytkami. Emulator ma stary WebView 124 i renderowanie
   programowe; do sprawdzenia na fizycznym Androidzie (PLAN.md).
+- **Wydanie 2026-12-03:** tylko web, jednym wdrożeniem po pushu `5297251a`
+  (motywy, słownik na żądanie i szkło razem). Kontrola na GitHubie dla tego
+  commita została anulowana przez następny push; `e715b6c7` zawiera te zmiany
+  i jest zielony. Aplikacje ze sklepów dostaną to w 1.1.0.
 
 ### 2026-12-03: wybór ćwiczeń v3 (etapy 1–2 budowy v3)
 

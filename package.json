@@ -1,7 +1,7 @@
 {
   "name": "strength-save",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.1.0",
   "engines": {
     "node": ">=22"
   },

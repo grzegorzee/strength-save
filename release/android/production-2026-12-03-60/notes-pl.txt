@@ -1,0 +1,6 @@
+Co nowego w 1.1.0:
+• Motywy: Onyks, Karbon, Północ, Żar i jasny Papier. Wybierzesz je w Profilu, w sekcji Wygląd.
+• Superserie: połącz ćwiczenia w planie. W treningu przerwa włącza się dopiero po całym obwodzie.
+• Nowy wybór ćwiczeń: miniatury, dodawanie kilku naraz, ostatnio używane, filtry sprzętu i ruchu.
+• Powrót po przerwie: po dłuższej przerwie aplikacja proponuje lżejszy start i przypomina o planie.
+• Dolne menu i paski z efektem szkła.
