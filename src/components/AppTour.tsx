@@ -35,8 +35,10 @@ interface TourRect {
   radius: number;
 }
 
-/** Stały odstęp wycięcia od krawędzi celu. */
-const CUTOUT_GAP = 6;
+/** Stały odstęp wycięcia od krawędzi celu. 2026-12-03: 6 -> 4 px i ciaśniejsza
+ *  poświata (zgłoszenie właściciela: ramka wchodziła na sąsiednie elementy —
+ *  ptaszek serii obok pól, aktywną pigułkę sąsiedniej zakładki). */
+const CUTOUT_GAP = 4;
 /** Odstęp dymka od wycięcia (mieści strzałkę). */
 const BUBBLE_GAP = 14;
 const ARROW = 10;
@@ -397,7 +399,7 @@ export const AppTour = ({
               width: cut.width,
               height: cut.height,
               borderRadius: cut.radius,
-              boxShadow: '0 0 0 1.5px hsl(var(--primary) / 0.55), 0 0 22px 2px hsl(var(--primary) / 0.22)',
+              boxShadow: '0 0 0 1.5px hsl(var(--primary) / 0.55), 0 0 10px 1px hsl(var(--primary) / 0.18)',
             }}
           />
         </>

@@ -11,6 +11,31 @@
 
 ## DECYZJE
 
+### 2026-12-03: równe dolne menu, „O aplikacji” bez kanału aktualizacji, ciaśniejsza ramka przewodnika
+
+Zgłoszenie właściciela ze zrzutami (przewodnik na iPhonie + porównanie z Whoopem).
+
+- **Dolne menu:** ikony stały nierówno, bo od 2026-09-29 szerokość zakładki szła
+  z długości etykiety (zmierzone przy 393 px: 70/56/80/79/65 px). Teraz siatka
+  `repeat(5, minmax(min-content, 1fr))`: pięć równych kolumn (5 × 70 px), a rośnie
+  tylko kolumna, której słowo się nie mieści (wymóg z 29.09: „PROGRESS” przy
+  320 px bez łamania; e2e 305/320 px PL/EN zielone).
+- **O aplikacji:** okno wyśrodkowane na jednej osi (ikona, nazwa, wersja, opis,
+  dwa równe przyciski linków, stopka). Usunięta linia „Kanał aktualizacji:
+  produkcyjny/testowy” i klucze `liveUpdate.channel.*`: to informacja serwisowa,
+  kanał widzi i przypisuje admin w panelu. Test pilnuje, żeby nie wróciła.
+- **Przewodnik:** ramka podświetlenia wchodziła na sąsiednie elementy (ptaszek
+  serii przy polach, aktywna pigułka sąsiedniej zakładki). `CUTOUT_GAP` 6 → 4 px,
+  poświata 22 → 10 px; razem z równymi kolumnami ramka zakładki nie dotyka sąsiada.
+- Nie ruszane (do decyzji): licznik kroków przewodnika zeruje się cztery razy
+  („1 z 2”, „1 z 3”, „2 z 4”); toast po próbnej wysyłce maila znika po 5 s
+  (na zrzutach z e2e wisiał przez zamrożony zegar testu, to nie błąd produktu).
+- Onboarding sprawdzony pakietami: e2e mock 434/434 (kreator, przewodnik na pięciu
+  stanach konta) i e2e na emulatorach przy pushu (rejestracja R1, przewodnik R9).
+- Propozycje nowych ekranów (motywy, wybór ćwiczeń z miniaturami, superserie,
+  menu, przypomnienia po przerwie) przekazane właścicielowi jako osobny plik
+  z makietami, poza repo. Lista w PLAN.md.
+
 ### 2026-12-02: „Sprawdź aktualizacje” na dole Profilu (iOS i Android)
 
 - Prośba właściciela: możliwość ręcznej aktualizacji z Profilu, na samym dole.

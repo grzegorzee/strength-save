@@ -53,6 +53,16 @@ describe('OTA: brak ukrytych funkcji (Apple 2.3.1(a))', () => {
     const source = readFileSync('src/components/live-update/AboutVersionLine.tsx', 'utf8');
     expect(source).not.toMatch(/onClick|TAPS_TO_TOGGLE|setTesterChannel|<button/);
   });
+
+  // 2026-12-03 (zgłoszenie właściciela): kanał aktualizacji to informacja
+  // serwisowa, nie dla użytkownika. Widzi go admin w panelu, nie okno „O aplikacji".
+  it('okno „O aplikacji” nie pokazuje kanału aktualizacji', () => {
+    const source = readFileSync('src/components/live-update/AboutVersionLine.tsx', 'utf8');
+    expect(source).not.toMatch(/getChannel|liveUpdate\.channel/);
+    for (const locale of ['pl', 'en']) {
+      expect(readFileSync(`src/i18n/locales/${locale}.ts`, 'utf8')).not.toContain('liveUpdate.channel.');
+    }
+  });
 });
 
 describe('OTA: kontrakt konfiguracji natywnej', () => {

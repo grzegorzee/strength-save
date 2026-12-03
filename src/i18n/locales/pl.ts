@@ -2101,8 +2101,6 @@ export const pl = {
   'profile.about.title': 'Strength Save',
   'profile.about.desc': 'Aplikacja do śledzenia treningów siłowych.',
   'liveUpdate.versionSuffix': 'aktualizacja {n}',
-  'liveUpdate.channel.internal': 'Kanał aktualizacji: testowy',
-  'liveUpdate.channel.production': 'Kanał aktualizacji: produkcyjny',
   'liveUpdate.manual.check': 'Sprawdź aktualizacje',
   'liveUpdate.manual.checking': 'Sprawdzam i pobieram aktualizację…',
   'liveUpdate.manual.upToDate': 'Masz najnowszą wersję.',

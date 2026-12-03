@@ -402,16 +402,19 @@ describe('AppTour: pierwsza seria prowadzona akcją', () => {
     expect(screen.getByTestId('tour-skip').className).toMatch(/underline/);
   });
 
-  it('wycięcie w kształcie celu: promień celu + 6 px, bez grubej obwódki (pierścień akcentu z niską opacity)', async () => {
+  it('wycięcie w kształcie celu: promień celu + 4 px, bez grubej obwódki (pierścień akcentu z niską opacity)', async () => {
     renderWorkoutTour({ initialStepId: 'exercise-menu' });
     await screen.findByTestId('tour-step-exercise-menu');
     const cut = screen.getByTestId('tour-cutout');
-    // jsdom: brak stylu celu = promień 0 z getComputedStyle -> 0 + 6.
-    expect(Number.parseFloat(cut.style.borderRadius)).toBeGreaterThanOrEqual(6);
+    // jsdom: brak stylu celu = promień 0 z getComputedStyle -> 0 + odstęp.
+    expect(Number.parseFloat(cut.style.borderRadius)).toBeGreaterThanOrEqual(4);
     expect(cut.style.boxShadow).toContain('rgba(0, 0, 0, 0.66)');
     const ring = cut.nextElementSibling as HTMLElement;
     expect(ring.className).not.toMatch(/\bring-\d/);
     expect(ring.style.boxShadow).toContain('/ 0.55');
+    // 2026-12-03: ciasna poświata (10 px), żeby ramka nie wchodziła na sąsiadów.
+    expect(ring.style.boxShadow).toContain('10px 1px');
+    expect(ring.style.boxShadow).not.toContain('22px');
     expect(screen.getByTestId('tour-arrow')).toBeTruthy();
   });
 

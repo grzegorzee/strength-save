@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
 import { useToast } from '@/hooks/use-toast';
 import { useAppVersionLabel } from '@/hooks/useAppVersionLabel';
+import appIcon from '@/assets/app-icon.png';
 import { AboutVersionLine } from '@/components/live-update/AboutVersionLine';
 import { ManualUpdateCheck } from '@/components/live-update/ManualUpdateCheck';
 import { useTranslation } from '@/contexts/LanguageContext';
@@ -1019,31 +1020,35 @@ const Profile = () => {
 
       {bugReportOpen && <BugReportDialog open uid={uid} onOpenChange={setBugReportOpen} />}
 
-      {/* About dialog (Z241): wersja + linki prawne zamiast znikającego toastu */}
+      {/* About dialog (Z241): wersja + linki prawne zamiast znikającego toastu.
+          2026-12-03: układ uporządkowany (zgłoszenie właściciela: okno się rozjeżdżało).
+          Jedna oś: ikona, nazwa, wersja, opis i stopka wyśrodkowane; dwa linki jako
+          równe przyciski w jednym rzędzie; bez linii o kanale aktualizacji. */}
       <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
-        <DialogContent className="rounded-xl border-0 bg-surface-low">
-          <DialogHeader>
+        <DialogContent className="rounded-xl border-0 bg-surface-low" data-testid="about-dialog">
+          <DialogHeader className="items-center space-y-3 text-center">
+            <img src={appIcon} alt="" className="h-16 w-16 rounded-2xl" />
             <DialogTitle className="font-heading uppercase">{t('profile.about.title')}</DialogTitle>
+            <AboutVersionLine label={appVersionLabel} />
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">{t('profile.about.desc')}</p>
-          <AboutVersionLine label={appVersionLabel} />
-          <p className="text-xs text-muted-foreground">{t('profile.about.copyright')}</p>
-          <div className="flex gap-4 text-sm">
+          <p className="text-center text-sm text-muted-foreground">{t('profile.about.desc')}</p>
+          <div className="grid grid-cols-2 gap-2">
             <a
               href={TERMS_URL}
               target="_blank" rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 text-primary"
+              className="flex min-h-11 items-center justify-center rounded-2xl bg-surface-container px-3 text-center text-sm font-medium text-foreground/90 transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('paywall.terms')}
             </a>
             <a
               href={PRIVACY_URL}
               target="_blank" rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 text-primary"
+              className="flex min-h-11 items-center justify-center rounded-2xl bg-surface-container px-3 text-center text-sm font-medium text-foreground/90 transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('paywall.privacy')}
             </a>
           </div>
+          <p className="text-center text-xs text-muted-foreground">{t('profile.about.copyright')}</p>
         </DialogContent>
       </Dialog>
 

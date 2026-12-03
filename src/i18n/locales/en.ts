@@ -2076,8 +2076,6 @@ export const en: Record<keyof typeof pl, string> = {
   'profile.about.title': 'Strength Save',
   'profile.about.desc': 'An app for tracking strength workouts.',
   'liveUpdate.versionSuffix': 'update {n}',
-  'liveUpdate.channel.internal': 'Update channel: testing',
-  'liveUpdate.channel.production': 'Update channel: production',
   'liveUpdate.manual.check': 'Check for updates',
   'liveUpdate.manual.checking': 'Checking and downloading the update…',
   'liveUpdate.manual.upToDate': 'You have the latest version.',

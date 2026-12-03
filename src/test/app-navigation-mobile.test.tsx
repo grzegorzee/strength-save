@@ -39,6 +39,22 @@ describe('AppNavigation mobile', () => {
     }
   });
 
+  // 2026-12-03 (zgłoszenie właściciela): ikony stały nierówno, bo szerokość
+  // zakładki szła z długości etykiety. Pięć równych kolumn, które rosną tylko
+  // wtedy, gdy słowo się nie mieści (stary wymóg z 2026-09-29: bez łamania słów).
+  it('pięć równych kolumn: siatka minmax(min-content, 1fr), bez szerokości z treści', () => {
+    activeLanguage = 'pl';
+    const { container } = render(<MemoryRouter><AppNavigation /></MemoryRouter>);
+    const mobileNav = container.querySelector(
+      `nav[aria-label="${translate('pl', 'nav.ariaMobile')}"]`,
+    ) as HTMLElement;
+    expect(mobileNav.className).toContain('grid-cols-[repeat(5,minmax(min-content,1fr))]');
+    expect(mobileNav.className).not.toMatch(/\bjustify-around\b/);
+    const links = Array.from(mobileNav.querySelectorAll('a'));
+    expect(links).toHaveLength(5);
+    for (const link of links) expect(link.className).not.toMatch(/\bflex-auto\b/);
+  });
+
   it('oznacza aktywną zakładkę i zachowuje co najmniej 44 px obszaru dotyku', () => {
     activeLanguage = 'pl';
     const { container } = render(
