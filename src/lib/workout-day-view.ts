@@ -150,12 +150,17 @@ export const buildDayFromDraft = (
         // the prescription with "3 serii" changes a live target into a MAX target.
       };
     }
-    const fallbackName = slot.kind === 'swap' ? planExercises[slot.planIndex].name : slot.key;
+    const swappedFrom = slot.kind === 'swap' ? planExercises[slot.planIndex] : undefined;
+    const fallbackName = swappedFrom ? swappedFrom.name : slot.key;
     return {
       id: slot.key,
       name: names[slot.key] || swapTargetNames.get(slot.key) || fallbackName,
       sets: workingSetsLabel(draft.exerciseSets[slot.key]),
       instructions: [],
+      // Zamiana „tylko dziś" zostaje w superserii na miejscu zamienianego ćwiczenia.
+      ...(swappedFrom?.isSuperset && swappedFrom.supersetGroup
+        ? { isSuperset: true, supersetGroup: swappedFrom.supersetGroup }
+        : {}),
     };
   });
 

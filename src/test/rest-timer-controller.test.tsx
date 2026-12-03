@@ -459,7 +459,7 @@ describe('Z187: przerwa po serii rozgrzewkowej', () => {
     // Wiersz W jest pierwszy w tabeli — pierwszy przycisk "Zaznacz".
     fireEvent.click(view.getAllByRole('button', { name: /^Zaznacz serię jako zrobioną/ })[0]);
 
-    expect(onRestStart).toHaveBeenCalledWith('ex-a', 45);
+    expect(onRestStart).toHaveBeenCalledWith('ex-a', 45, { isWarmup: true });
     // Rozgrzewka nie jest pracą: zero dźwięku "complete" i zero allDone.
     expect(vi.mocked(playTimerSound)).not.toHaveBeenCalledWith('complete');
   });
@@ -470,7 +470,7 @@ describe('Z187: przerwa po serii rozgrzewkowej', () => {
     // Drugi przycisk = pierwsza seria robocza.
     fireEvent.click(view.getAllByRole('button', { name: /^Zaznacz serię jako zrobioną/ })[1]);
 
-    expect(onRestStart).toHaveBeenCalledWith('ex-a', 90);
+    expect(onRestStart).toHaveBeenCalledWith('ex-a', 90, { isWarmup: false });
   });
 });
 

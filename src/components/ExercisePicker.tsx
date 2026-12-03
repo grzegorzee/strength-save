@@ -17,7 +17,7 @@ import {
   type LibraryExercise, type ExerciseEquipment, type ExerciseMovement,
 } from '@/data/exerciseLibrary';
 import type { CustomExercise, CustomExerciseInput } from '@/hooks/useCustomExercises';
-import { Search, Plus, UserPlus, Loader2, ChevronDown, SlidersHorizontal, Check, X } from 'lucide-react';
+import { Search, Plus, UserPlus, Loader2, ChevronDown, SlidersHorizontal, Check, X, Repeat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/contexts/LanguageContext';
 import type { TranslationKey } from '@/i18n';
@@ -64,6 +64,11 @@ export interface ExercisePickerProps {
    * zostaje w trybie pojedynczym (onPick / renderFooter).
    */
   onPickMany?: (exercises: LibraryExercise[]) => void;
+  /**
+   * Superseria (v3): przy dodawaniu kilku naraz stopka dostaje drugi przycisk,
+   * który oddaje zaznaczone ćwiczenia jako jedną superserię. Wymaga co najmniej dwóch.
+   */
+  onPickSuperset?: (exercises: LibraryExercise[]) => void;
   /** Kanoniczne nazwy ostatnio używanych ćwiczeń, od najnowszego: pierwsza sekcja listy. */
   recentNames?: string[];
   excludeNames?: string[];
@@ -85,6 +90,7 @@ export const ExercisePicker = ({
   onOpenChange,
   onPick,
   onPickMany,
+  onPickSuperset,
   recentNames,
   excludeNames,
   title,
@@ -280,6 +286,12 @@ export const ExercisePicker = ({
   const confirmSelected = () => {
     if (selected.length === 0) return;
     onPickMany?.(selected);
+    handleOpenChange(false);
+  };
+
+  const confirmSuperset = () => {
+    if (selected.length < 2) return;
+    onPickSuperset?.(selected);
     handleOpenChange(false);
   };
 
@@ -573,9 +585,27 @@ export const ExercisePicker = ({
         {multiple && selected.length > 0 && (
           <div className="border-t border-border px-5 py-4 space-y-2 bg-background" data-testid="picker-multi-footer">
             <p className="text-sm font-medium" aria-live="polite">{t('picker.selectedCount', { n: selected.length })}</p>
-            <Button className="min-h-11 w-full" data-testid="picker-add-selected" onClick={confirmSelected}>
-              {t('picker.addSelected', { n: selected.length })}
-            </Button>
+            {onPickSuperset ? (
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="min-h-11 flex-1 gap-1.5"
+                  data-testid="picker-add-superset"
+                  disabled={selected.length < 2}
+                  onClick={confirmSuperset}
+                >
+                  <Repeat className="h-4 w-4" aria-hidden />
+                  {t('picker.addSuperset')}
+                </Button>
+                <Button className="min-h-11 flex-1" data-testid="picker-add-selected" onClick={confirmSelected}>
+                  {t('picker.addSelected', { n: selected.length })}
+                </Button>
+              </div>
+            ) : (
+              <Button className="min-h-11 w-full" data-testid="picker-add-selected" onClick={confirmSelected}>
+                {t('picker.addSelected', { n: selected.length })}
+              </Button>
+            )}
           </div>
         )}
 

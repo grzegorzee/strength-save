@@ -327,6 +327,33 @@ describe('ExercisePicker v3', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('superseria: przycisk działa od dwóch zaznaczonych i oddaje je w kolejności zaznaczania', () => {
+    const onPickMany = vi.fn();
+    const onPickSuperset = vi.fn();
+    const { onOpenChange } = renderPicker({ onPickMany, onPickSuperset });
+
+    fireEvent.click(rowOf(SQUAT));
+    const superset = screen.getByRole('button', { name: 'Superseria' });
+    expect(superset).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Dodaj 1' })).toBeEnabled();
+
+    fireEvent.click(rowOf(BENCH));
+    expect(superset).toBeEnabled();
+    fireEvent.click(superset);
+    expect(onPickSuperset).toHaveBeenCalledTimes(1);
+    expect((onPickSuperset.mock.calls[0][0] as LibraryExercise[]).map((exercise) => exercise.name)).toEqual([SQUAT, BENCH]);
+    expect(onPickMany).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('bez obsługi superserii stopka ma tylko „Dodaj N” (trening ad hoc, zamiana)', () => {
+    renderPicker({ onPickMany: vi.fn() });
+    fireEvent.click(rowOf(SQUAT));
+    fireEvent.click(rowOf(BENCH));
+    expect(screen.queryByTestId('picker-add-superset')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dodaj 2' })).toBeTruthy();
+  });
+
   it('wybór kilku: zaznaczenie przeżywa zmianę filtra i wyszukiwanie', () => {
     const onPickMany = vi.fn();
     renderPicker({ onPickMany });

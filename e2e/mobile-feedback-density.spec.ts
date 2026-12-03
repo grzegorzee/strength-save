@@ -54,8 +54,9 @@ test('Plan dnia: pełne nazwy superserii i pojedynczy powrót', async ({ page })
   await navigateAndWait(page, '/day');
   await expect(page.getByText('Full Body B', { exact: true })).toBeVisible();
   await expect(page.getByTestId('back-bar')).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'Ćwiczenia', exact: true })).toContainText('5A');
-  await expect(page.getByRole('list', { name: 'Ćwiczenia', exact: true })).toContainText('5B');
+  // 2026-12-03 (superserie v3): etykiety jak w edycji planu i w treningu (A1/A2).
+  await expect(page.getByRole('list', { name: 'Ćwiczenia', exact: true })).toContainText('A1');
+  await expect(page.getByRole('list', { name: 'Ćwiczenia', exact: true })).toContainText('A2');
   for (const name of exercises.map(e => e.name)) {
     const label = page.getByRole('list', { name: 'Ćwiczenia', exact: true }).locator('li').filter({ hasText: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).locator('p').first();
     await label.scrollIntoViewIfNeeded();

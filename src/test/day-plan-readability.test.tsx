@@ -96,11 +96,15 @@ describe('DayPlan — czytelny podgląd całego treningu', () => {
     });
   });
 
-  it('numeruje superserię 5A/5B według grupy i kolejności, niezależnie od UUID ćwiczeń', () => {
+  // 2026-12-03 (superserie v3): te same etykiety co w edycji planu i w treningu
+  // (A1/A2), zamiast wcześniejszego 5A/5B. Jedna para ma jedną nazwę w całej aplikacji.
+  it('oznacza superserię A1/A2 według grupy i kolejności, niezależnie od UUID ćwiczeń', () => {
     renderDay();
-    expect(screen.getByText('5A')).toBeInTheDocument();
-    expect(screen.getByText('5B')).toBeInTheDocument();
-    expect(screen.queryByText('6B')).not.toBeInTheDocument();
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    expect(screen.getByText('A2')).toBeInTheDocument();
+    expect(screen.queryByText('5A')).not.toBeInTheDocument();
+    expect(screen.queryByText('5')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Superseria')).toHaveLength(2);
   });
 
   it('rozróżnia kolejną grupę i nie zgaduje pary dla osieroconej flagi superset', () => {
@@ -110,9 +114,11 @@ describe('DayPlan — czytelny podgląd całego treningu', () => {
       { id: 'orphan', name: 'Samodzielne ćwiczenie', sets: '2 × 8', isSuperset: true, instructions: [] },
     );
     renderDay();
-    expect(screen.getByText('7A')).toBeInTheDocument();
-    expect(screen.getByText('7B')).toBeInTheDocument();
+    expect(screen.getByText('B1')).toBeInTheDocument();
+    expect(screen.getByText('B2')).toBeInTheDocument();
     expect(screen.getByText('9')).toBeInTheDocument();
+    // Osierocona flaga nie jest superserią: zwykły numer, bez podpisu.
+    expect(screen.getAllByText('Superseria')).toHaveLength(4);
   });
 
   it('szczegółowe zasady są domyślnie zwinięte; user może je otworzyć i zamknąć', () => {

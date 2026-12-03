@@ -928,3 +928,24 @@ describe('ExerciseCard — układ karty (charakteryzacja przed X17A)', () => {
     });
   });
 });
+
+// Superserie (etap 4 budowy v3): etykieta „A1" stoi PRZED nazwą, ale nie w
+// nagłówku. Nagłówek karty to dalej sama nazwa ćwiczenia (czytniki ekranu,
+// zamiana ćwiczenia i testy czytają z niego nazwę).
+describe('ExerciseCard: etykieta superserii', () => {
+  it('nagłówek zostaje samą nazwą, a etykieta stoi tuż przed nim', () => {
+    const { card } = renderCard({ supersetLabel: 'A1' });
+    const heading = within(card).getByRole('heading', { level: 2 });
+    expect(heading.textContent).toBe('Wyciskanie sztangi na ławce płaskiej');
+    const label = within(card).getByTestId('superset-label');
+    expect(label.textContent).toBe('A1');
+    expect(heading.contains(label)).toBe(false);
+    expect(label.nextElementSibling).toBe(heading);
+  });
+
+  it('bez superserii karta nie ma etykiety', () => {
+    const { card } = renderCard();
+    expect(within(card).queryByTestId('superset-label')).toBeNull();
+    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Wyciskanie sztangi na ławce płaskiej');
+  });
+});

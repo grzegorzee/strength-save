@@ -54,7 +54,7 @@ import { localizeExerciseName } from '@/data/exercise-i18n';
 import { dateLocale } from '@/i18n';
 import type { SetData, ExerciseMetrics, WorkoutSessionRating, WorkoutSessionRatingReason } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { cn, formatLocalDate, formatLocalDateLabel } from '@/lib/utils';
 import { formatPRValue, getExerciseBest1RM } from '@/lib/pr-utils';
 import { badgeEventKey, emitUserEvent, prEventKey } from '@/lib/user-events';
@@ -88,6 +88,10 @@ import {
 } from '@/lib/workout-health-fence';
 import { addAppStateListener } from '@/lib/app-lifecycle';
 import { deriveWorkoutSessionPhase, isActiveTrainingPhase, shouldStartRest } from '@/lib/workout-session-state';
+import { firstSupersetMemberWithWork, groupExerciseBlocks, nextSupersetMember, supersetRounds } from '@/lib/supersets';
+import { SupersetFrame, SupersetJoin } from '@/components/SupersetFrame';
+import { loadRestSettings, resolveRestSeconds } from '@/lib/rest-timer';
+import { formatCountdown } from '@/lib/set-countdown';
 import { cancelRestEndNotification } from '@/lib/rest-notification';
 import { notifyDeferredSyncSuccess } from '@/lib/sync-notification';
 import { resolveWorkoutHydration, warmupStateForCloudWorkout } from '@/lib/workout-hydration';
@@ -325,7 +329,7 @@ const WorkoutDay = () => {
   const [restSettingsOpen, setRestSettingsOpen] = useState(false);
   // Zawsze aktualna lista ćwiczeń dnia dla decyzji o przerwie (Z144) — bez
   // wiązania tożsamości handlera z obiektem day (memo kart, R2-07).
-  const dayExercisesRef = useRef<ReadonlyArray<{ id: string }>>([]);
+  const dayExercisesRef = useRef<ReadonlyArray<Pick<Exercise, 'id' | 'isSuperset' | 'supersetGroup'>>>([]);
   // F4: id ćwiczeń dnia Z PLANU (baza kolejności kluczy draftu = kolejność historii).
   const planExerciseIdsRef = useRef<string[]>([]);
 
@@ -334,7 +338,35 @@ const WorkoutDay = () => {
   // Sygnał końca serii (dźwięk/haptyka z odhaczenia) zostaje w karcie bez zmian.
   // Z189: bramka jest fail-open (shouldStartRest) — pusta/nie zasiana lista
   // ćwiczeń dnia startuje timer zamiast go gasić.
-  const handleRestStart = useCallback((exerciseId: string, seconds: number) => {
+  // Superseria (etap 4 v3): po serii roboczej przewijamy do ćwiczenia, które
+  // jest teraz do zrobienia. Następna klatka, bo karta po odhaczeniu zmienia wysokość.
+  const scrollToExerciseCard = useCallback((exerciseId: string) => {
+    requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById(`exercise-card-${exerciseId}`)
+        ?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+  }, []);
+
+  const handleRestStart = useCallback((exerciseId: string, seconds: number, meta?: { isWarmup: boolean }) => {
+    // Superseria: po serii roboczej od razu następne ćwiczenie, jedna przerwa
+    // dopiero po obwodzie. Rozgrzewka zostaje z własną przerwą jak dotąd.
+    const inWorkingSet = meta ? !meta.isWarmup : false;
+    if (inWorkingSet) {
+      const nextInSuperset = nextSupersetMember(
+        dayExercisesRef.current,
+        exerciseId,
+        exerciseSetsRef.current,
+        skippedExercisesRef.current,
+      );
+      if (nextInSuperset) {
+        // Biegnąca przerwa z poprzedniego obwodu kończy się: user już ćwiczy.
+        stopRestTimer();
+        void cancelRestEndNotification();
+        scrollToExerciseCard(nextInSuperset);
+        return;
+      }
+    }
     const workRemains = shouldStartRest(
       exerciseSetsRef.current,
       skippedExercisesRef.current,
@@ -350,7 +382,17 @@ const WorkoutDay = () => {
     // ucina gong (JS wstrzymany).
     void keepScreenAwake();
     startRestTimer(exerciseId, seconds);
-  }, [startRestTimer, stopRestTimer]);
+    if (inWorkingSet) {
+      // Koniec obwodu: na czas przerwy wracamy do ćwiczenia, od którego rusza następny.
+      const roundStart = firstSupersetMemberWithWork(
+        dayExercisesRef.current,
+        exerciseId,
+        exerciseSetsRef.current,
+        skippedExercisesRef.current,
+      );
+      if (roundStart && roundStart !== exerciseId) scrollToExerciseCard(roundStart);
+    }
+  }, [startRestTimer, stopRestTimer, scrollToExerciseCard]);
 
   const autoSaveTimer = useRef<NodeJS.Timeout | null>(null);
   const firstExerciseRef = useRef<HTMLDivElement>(null);
@@ -3461,37 +3503,77 @@ const WorkoutDay = () => {
 
       {/* Today without workout - show start button (nigdy na ukończonym treningu) */}
       <div className="space-y-4">
-        {day.exercises.filter(ex => !(isWorkoutStarted && !isCompleted && skippedExercises.includes(ex.id))).map((exercise, index) => (
-          <div key={exercise.id} id={`exercise-card-${exercise.id}`} ref={index === 0 ? firstExerciseRef : undefined} className="space-y-2">
-            <ExerciseCard
-              exercise={exercise}
-              index={index + 1}
-              savedSets={exerciseSets[exercise.id]}
-              savedNotes={exerciseNotes[exercise.id]}
-              previousSets={exerciseInsights.get(exercise.id)?.previousSets}
-              onSetsChange={handleSetsChange}
-              isBodyweight={resolveIsBodyweight(exercise.name)}
-              isEditable={isWorkoutStarted && !isCompleted}
-              nextAdvice={exerciseInsights.get(exercise.id)?.nextAdvice}
-              weeklyTarget={weeklyTargets?.[exercise.id]}
-              lastNote={exerciseInsights.get(exercise.id)?.lastNote}
-              historicalBest={exerciseInsights.get(exercise.id)?.historicalBest}
-              livePRWeight={livePRWeights[exercise.id] ?? null}
-              metrics={exerciseMetrics[exercise.id]}
-              onMetricsChange={healthConsent ? handleMetricsChange : undefined}
-              defaultMetricsVisible={exercise.instructions?.some((i) => i.content.includes('RPE'))}
-              rzaAdvice={exerciseInsights.get(exercise.id)?.rzaAdvice}
-              pinnedNote={getPinnedNote(exercise.name)}
-              onPinnedNoteSave={savePinnedNote}
-              trackingType={resolveTracking(exercise.name)}
-              restRun={restState && restState.exerciseId === exercise.id ? restState : null}
-              onRestStart={handleRestStart}
-              {...(isWorkoutStarted && !isCompleted && !isExerciseFullyCompleted(exerciseSets[exercise.id])
-                ? { onRequestSwap: handleRequestSwap, onSkip: handleSkipExercise }
-                : {})}
-            />
-          </div>
-        ))}
+        {(() => {
+          const visibleExercises = day.exercises.filter(ex => !(isWorkoutStarted && !isCompleted && skippedExercises.includes(ex.id)));
+          const renderCard = (exercise: Exercise, index: number, supersetLabel?: string) => (
+            <div key={exercise.id} id={`exercise-card-${exercise.id}`} ref={index === 0 ? firstExerciseRef : undefined} className="scroll-mt-3 space-y-2">
+              <ExerciseCard
+                exercise={exercise}
+                index={index + 1}
+                savedSets={exerciseSets[exercise.id]}
+                savedNotes={exerciseNotes[exercise.id]}
+                previousSets={exerciseInsights.get(exercise.id)?.previousSets}
+                onSetsChange={handleSetsChange}
+                isBodyweight={resolveIsBodyweight(exercise.name)}
+                isEditable={isWorkoutStarted && !isCompleted}
+                nextAdvice={exerciseInsights.get(exercise.id)?.nextAdvice}
+                weeklyTarget={weeklyTargets?.[exercise.id]}
+                lastNote={exerciseInsights.get(exercise.id)?.lastNote}
+                historicalBest={exerciseInsights.get(exercise.id)?.historicalBest}
+                livePRWeight={livePRWeights[exercise.id] ?? null}
+                metrics={exerciseMetrics[exercise.id]}
+                onMetricsChange={healthConsent ? handleMetricsChange : undefined}
+                defaultMetricsVisible={exercise.instructions?.some((i) => i.content.includes('RPE'))}
+                rzaAdvice={exerciseInsights.get(exercise.id)?.rzaAdvice}
+                pinnedNote={getPinnedNote(exercise.name)}
+                onPinnedNoteSave={savePinnedNote}
+                trackingType={resolveTracking(exercise.name)}
+                restRun={restState && restState.exerciseId === exercise.id ? restState : null}
+                onRestStart={handleRestStart}
+                supersetLabel={supersetLabel}
+                {...(isWorkoutStarted && !isCompleted && !isExerciseFullyCompleted(exerciseSets[exercise.id])
+                  ? { onRequestSwap: handleRequestSwap, onSkip: handleSkipExercise }
+                  : {})}
+              />
+            </div>
+          );
+          // Superseria (etap 4 v3): ćwiczenia robione ciągiem stoją w jednej ramce;
+          // karty w środku są te same co zawsze (rozgrzewka, talerze, cel tygodnia).
+          return groupExerciseBlocks(visibleExercises).map((block) => {
+            if (block.kind === 'single') return renderCard(block.exercise, block.index);
+            const restTime = formatCountdown(resolveRestSeconds(loadRestSettings(), {
+              exerciseKey: block.members[block.members.length - 1].name,
+            }));
+            return (
+              <SupersetFrame
+                key={`superset-${block.members[0].id}`}
+                letter={block.letter}
+                rounds={supersetRounds(block.members)}
+                variant="workout"
+                rest={(
+                  <button
+                    type="button"
+                    data-testid="superset-rest"
+                    aria-label={t('superset.restChipAria', { time: restTime })}
+                    onClick={() => setRestSettingsOpen(true)}
+                    className="-my-1.5 flex min-h-11 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="chip-mono">{t('superset.restChip', { time: restTime })}</span>
+                  </button>
+                )}
+              >
+                {block.members.map((exercise, position) => (
+                  <Fragment key={exercise.id}>
+                    {position > 0 && (
+                      <SupersetJoin>{t(position === 1 ? 'superset.noRestSecond' : 'superset.noRestNext')}</SupersetJoin>
+                    )}
+                    {renderCard(exercise, block.startIndex + position, `${block.letter}${position + 1}`)}
+                  </Fragment>
+                ))}
+              </SupersetFrame>
+            );
+          });
+        })()}
       </div>
 
       {/* Z104: dodawanie ćwiczeń w locie — tylko szybki trening (ad-hoc) */}
@@ -3678,7 +3760,10 @@ const WorkoutDay = () => {
           ustawienia timera (wymóg właściciela). */}
       {FEATURE_FLAGS.workoutTimers && isWorkoutStarted && !isCompleted && restState && restState.runId > 0 && (() => {
         const restExercise = day.exercises.find((ex) => ex.id === restState.exerciseId);
-        const nextSet = (exerciseSets[restState.exerciseId] ?? []).find((s) => !s.completed && !s.isWarmup);
+        // Superseria: „Następne” pokazuje serię, od której rusza kolejny obwód.
+        const nextUpId = firstSupersetMemberWithWork(day.exercises, restState.exerciseId, exerciseSets, skippedExercises)
+          ?? restState.exerciseId;
+        const nextSet = (exerciseSets[nextUpId] ?? []).find((s) => !s.completed && !s.isWarmup);
         // Pusta seria (prefill 0×0) nie dostaje etykiety — "Następne: × 0" to szum.
         const nextSetLabel = nextSet && (nextSet.weight > 0 || nextSet.reps > 0)
           ? (nextSet.weight > 0

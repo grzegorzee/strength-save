@@ -33,6 +33,7 @@ import { sanitizeTrainingPlanDays, sanitizeTrainingPlanName, sanitizeTrainingPla
 import { reportClientError } from '@/lib/error-telemetry';
 import { classifyWorkoutSyncError } from '@/lib/workout-sync-conflict';
 import { trackTelemetryEvent } from '@/lib/app-telemetry';
+import { moveExerciseWithSupersets, removeExerciseWithSupersets } from '@/lib/supersets';
 
 const PLAN_COLLECTION = 'training_plans';
 
@@ -596,7 +597,8 @@ export const useTrainingPlan = (userId: string) => {
       if (day.id !== dayId) return day;
       return {
         ...day,
-        exercises: day.exercises.filter(ex => ex.id !== exerciseId),
+        // Superseria, w której zostaje jedno ćwiczenie, przestaje nią być.
+        exercises: removeExerciseWithSupersets(day.exercises, exerciseId),
       };
     });
     return savePlan(newPlan);
@@ -623,14 +625,9 @@ export const useTrainingPlan = (userId: string) => {
   ): Promise<{ success: boolean; error?: string }> => {
     const newPlan = plan.map(day => {
       if (day.id !== dayId) return day;
-      const exercises = [...day.exercises];
-      const idx = exercises.findIndex(e => e.id === exerciseId);
-      if (idx < 0) return day;
-
-      const newIdx = direction === 'up' ? idx - 1 : idx + 1;
-      if (newIdx < 0 || newIdx >= exercises.length) return day;
-
-      [exercises[idx], exercises[newIdx]] = [exercises[newIdx], exercises[idx]];
+      // Strzałki nie rozrywają superserii (src/lib/supersets.ts).
+      const exercises = moveExerciseWithSupersets(day.exercises, exerciseId, direction);
+      if (exercises.every((exercise, index) => exercise === day.exercises[index])) return day;
       return { ...day, exercises };
     });
     return savePlan(newPlan);

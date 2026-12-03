@@ -140,7 +140,10 @@ interface ExerciseCardProps {
   // Fala 2 (2026-08-20): pasek renderuje WorkoutDay (sticky); restRun steruje
   // już tylko przygaszeniem ukończonej karty (Z145).
   restRun?: { deadlineAt: number; totalSeconds: number; runId: number } | null;
-  onRestStart?: (exerciseId: string, seconds: number) => void;
+  /** `meta.isWarmup`: rodzic odróżnia serię roboczą (superseria: przerwa dopiero po obwodzie). */
+  onRestStart?: (exerciseId: string, seconds: number, meta?: { isWarmup: boolean }) => void;
+  /** Oznaczenie w superserii (A1, A2…); brak = ćwiczenie poza superserią. */
+  supersetLabel?: string;
 }
 
 // Czas jako dwa pola numeryczne z trwałym separatorem. iOS-owa klawiatura
@@ -283,6 +286,7 @@ const ExerciseCardInner = ({
   onSkip,
   restRun,
   onRestStart,
+  supersetLabel,
 }: ExerciseCardProps) => {
   const { t, lang } = useTranslation();
   const navigate = useNavigate();
@@ -494,7 +498,7 @@ const ExerciseCardInner = ({
       unlockTimerSound();
       // Z143: decyzja i stan u rodzica (jeden timer na sesję, przejmowanie przez
       // ostatnią odhaczoną serię). Warunki startu zostają w karcie.
-      onRestStart?.(exercise.id, seconds);
+      onRestStart?.(exercise.id, seconds, { isWarmup: !!currentSet.isWarmup });
     }
     if (turningOn && !currentSet.isWarmup) {
       const workingAfter = newSets.filter(s => !s.isWarmup);
@@ -1219,7 +1223,18 @@ const ExerciseCardInner = ({
           )}
 
           <div className="exercise-card-name min-w-0">
-            <h2 className="break-words font-heading text-base font-semibold leading-snug">{localizedName}</h2>
+            {supersetLabel ? (
+              // Etykieta stoi w jednej linii z nazwą, ale poza nagłówkiem:
+              // nagłówek karty to sama nazwa ćwiczenia.
+              <div className="break-words font-heading text-base font-semibold leading-snug">
+                <span data-testid="superset-label" className="chip-mono mr-2 bg-primary/15 px-2 py-0.5 align-middle text-primary">
+                  {supersetLabel}
+                </span>
+                <h2 className="inline">{localizedName}</h2>
+              </div>
+            ) : (
+              <h2 className="break-words font-heading text-base font-semibold leading-snug">{localizedName}</h2>
+            )}
             {(livePRWeight != null || (FEATURE_FLAGS.intervalTimers && intervalSpec)) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 {livePRWeight != null && (

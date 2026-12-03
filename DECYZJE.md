@@ -11,6 +11,47 @@
 
 ## DECYZJE
 
+### 2026-12-03: superserie w planie i w treningu (etap 4 budowy v3)
+
+Makiety zaakceptowane przez właściciela 2026-12-03 (ramka z przerywanym
+obrysem, etykiety A1/A2, „bez przerwy” między ćwiczeniami, jedna przerwa po
+obwodzie).
+
+- **Bez nowych pól w danych.** Zostaje stary zapis `isSuperset` +
+  `supersetGroup` na ćwiczeniu planu (szablony i plan domyślny mają go od
+  dawna). Superseria = co najmniej dwa SĄSIEDNIE ćwiczenia dnia z tą samą
+  grupą. Flaga bez pary obok nie rysuje ramki. Cała logika: `src/lib/supersets.ts`.
+- **Jak powstaje superseria:** w oknie wyboru ćwiczeń przycisk „Superseria”
+  (aktywny od dwóch zaznaczonych) albo w edycji planu „Połącz z następnym”.
+  Rozłączenie: „Wyłącz z superserii”; para rozwiązuje się w całości, z trójki
+  wychodzi jedno ćwiczenie i staje tuż za ramką.
+- **Odstępstwo od makiety:** rząd akcji kafla ma pięć przycisków zamiast
+  czterech (doszło łączenie/rozłączanie). Bez niego nie dałoby się zrobić
+  superserii z ćwiczeń już stojących w planie. Mieści się na 320 px.
+- **Strzałki nie zmieniają składu grupy.** W środku ramki zamieniają kolejność
+  jej ćwiczeń, na krawędzi przesuwają całą superserię; pojedyncze ćwiczenie
+  przeskakuje ramkę w całości. Usunięcie jednego z pary rozwiązuje superserię.
+- **Trening:** po serii roboczej ćwiczenia, które nie jest ostatnie w obwodzie,
+  przerwa nie startuje, a ekran sam przewija się do następnego ćwiczenia. Po
+  ostatnim startuje jedna przerwa (zwykły czas z ustawień przerw) i ekran wraca
+  do ćwiczenia, od którego rusza kolejny obwód; pasek przerwy pokazuje jego
+  następną serię. Rozgrzewka zachowuje się jak dotąd. Pominięte ćwiczenie nie
+  liczy się do obwodu w tym treningu.
+- **Zmiana odczuwalna od razu u osób z planem domyślnym:** pary, które plan
+  miał oznaczone od dawna, przestają dostawać przerwę po każdym ćwiczeniu.
+- **Zamiana ćwiczenia** („tylko dziś” i „na stałe”) zostawia nowe ćwiczenie w
+  superserii na miejscu starego.
+- **Etykieta A1 stoi obok nagłówka karty, nie w nim.** Nagłówek to dalej sama
+  nazwa ćwiczenia (czytniki ekranu i testy zamiany czytają z niego nazwę).
+- **Jedna nazwa pary w całej aplikacji:** podgląd dnia („Dzisiaj” → plan dnia)
+  pokazuje A1/A2 zamiast wcześniejszego 5A/5B, a podpis „Superseria” tylko przy
+  prawdziwej parze.
+- Bramki: Vitest 5082, typecheck, lint (0 błędów), e2e mock 450/450 (w tym
+  nowy `e2e/supersets.spec.ts`), budżet paczki 1 387 525 B. Natywnie: symulator
+  iOS 26.5 i emulator Androida API 35 (ramka w treningu w Onyksie i Papierze,
+  brak przerwy po A1 z przewinięciem do A2, przerwa po A2, edycja planu).
+- **Wydanie:** tylko web. Aplikacje ze sklepów dostaną to w 1.1.0.
+
 ### 2026-12-03: szkło pływających pasków (etap 3b budowy v3)
 
 Prośba właściciela: „liquid glass” w aplikacji na iOS. Zrobione teraz to, co

@@ -75,6 +75,23 @@ describe('buildDayFromDraft — dzień planu (regresja incydentu 2026-07-20)', (
     expect(day.exercises[1].name).toBe('Wiosłowanie hantlem');
   });
 
+  it('superseria: zamiana „tylko dziś” zostaje w superserii na miejscu zamienianego ćwiczenia', () => {
+    const supersetDay: TrainingDay = {
+      ...planDay,
+      exercises: planDay.exercises.map((exercise, index) => (index < 2
+        ? { ...exercise, isSuperset: true, supersetGroup: '1' }
+        : exercise)),
+    };
+    const day = buildDayFromDraft(supersetDay, {
+      dayId: 'day-1',
+      exerciseSets: { 'tpl-ex-29': sets(3), 'tpl-ex-30__swap-wioslowanie-hantlem': sets(3) },
+      exerciseNames: { 'tpl-ex-30__swap-wioslowanie-hantlem': 'Wiosłowanie hantlem' },
+    });
+    expect(day.exercises.map((e) => e.supersetGroup ?? '-')).toEqual(['1', '1', '-']);
+    expect(day.exercises[1].isSuperset).toBe(true);
+    expect('isSuperset' in day.exercises[2]).toBe(false);
+  });
+
   it('Z185: klucz swapu "tylko dziś" ZASTĘPUJE kartę planu zamiast tworzyć drugą (restart sesji)', () => {
     const day = buildDayFromDraft(planDay, {
       dayId: 'day-1',

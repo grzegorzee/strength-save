@@ -9,6 +9,7 @@ import { useTranslation } from '@/contexts/LanguageContext';
 import { localizePlanName } from '@/lib/plan-i18n';
 import { defaultSetsForType } from '@/lib/plan-cycle-utils';
 import { clonePlanDays } from '@/lib/plan-day-edit';
+import { moveExerciseWithSupersets, removeExerciseWithSupersets } from '@/lib/supersets';
 
 let scratchCounter = 0;
 const nextId = (prefix: string) => `${prefix}-${(scratchCounter += 1)}`;
@@ -108,21 +109,17 @@ export const PlanBuilder = ({ initialDays, initialDurationWeeks = 12, draftStora
     } : d));
   };
 
+  // Usuwanie i strzałki znają superserie (src/lib/supersets.ts): para po
+  // usunięciu jednego ćwiczenia przestaje być superserią, strzałki jej nie rozrywają.
   const removeExercise = (dayId: string, exerciseId: string) =>
     setDays(prev => prev.map(d => d.id === dayId
-      ? { ...d, exercises: d.exercises.filter(e => e.id !== exerciseId) }
+      ? { ...d, exercises: removeExerciseWithSupersets(d.exercises, exerciseId) }
       : d));
 
   const moveExercise = (dayId: string, exerciseId: string, direction: 'up' | 'down') => {
-    setDays(prev => prev.map(d => {
-      if (d.id !== dayId) return d;
-      const index = d.exercises.findIndex(e => e.id === exerciseId);
-      const target = direction === 'up' ? index - 1 : index + 1;
-      if (index < 0 || target < 0 || target >= d.exercises.length) return d;
-      const exercises = [...d.exercises];
-      [exercises[index], exercises[target]] = [exercises[target], exercises[index]];
-      return { ...d, exercises };
-    }));
+    setDays(prev => prev.map(d => (d.id === dayId
+      ? { ...d, exercises: moveExerciseWithSupersets(d.exercises, exerciseId, direction) }
+      : d)));
   };
 
   const updateSets = (dayId: string, exerciseId: string, sets: string) =>

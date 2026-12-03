@@ -15,6 +15,7 @@ import { useCurrentUser } from '@/contexts/UserContext';
 import { StravaActivityCard } from '@/components/StravaActivityCard';
 import { formatLocalDate } from '@/lib/utils';
 import { getNextScheduledTraining, getScheduledTrainingForDate } from '@/lib/plan-schedule';
+import { supersetLabels } from '@/lib/supersets';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { localizeExerciseName } from '@/data/exercise-i18n';
 import { displayDayNameForDate, localizeFocus } from '@/lib/plan-i18n';
@@ -168,6 +169,7 @@ const DayPlan = () => {
   }
 
   const focus = localizeFocus(todaysTraining.focus, lang);
+  const supersetLabelById = supersetLabels(todaysTraining.exercises);
   const scheduledName = displayDayNameForDate(todaysTraining.dayName, todaysTraining.weekday, today, lang);
   const weekdayName = today.toLocaleDateString(dateLocale(lang), { weekday: 'long' });
   const customDayName = scheduledName.toLocaleLowerCase() !== weekdayName.toLocaleLowerCase() && scheduledName !== focus
@@ -198,14 +200,10 @@ const DayPlan = () => {
         </h3>
         <ol role="list" aria-labelledby="dayplan-exercises-heading" className="space-y-2">
           {todaysTraining.exercises.map((exercise, index) => {
-            // Group identity is independent of generated exercise IDs. Keep the
-            // pair's first ordinal (5A/5B); ungrouped flags retain normal ordering.
-            const group = exercise.isSuperset && exercise.supersetGroup
-              ? todaysTraining.exercises.filter(item => item.isSuperset && item.supersetGroup === exercise.supersetGroup)
-              : [];
-            const ordinal = group.length > 1
-              ? `${todaysTraining.exercises.indexOf(group[0]) + 1}${String.fromCharCode(65 + group.indexOf(exercise))}`
-              : String(index + 1);
+            // Te same etykiety co w edycji planu i w treningu (A1/A2). Flaga bez
+            // pary obok nie jest superserią: zostaje zwykły numer, bez podpisu.
+            const supersetLabel = supersetLabelById.get(exercise.id);
+            const ordinal = supersetLabel ?? String(index + 1);
             const slug = slugifyExercise(exercise.name);
             const hasDetail = slug && exerciseLibrary.some(item => slugifyExercise(item.name) === slug);
             return (
@@ -218,7 +216,7 @@ const DayPlan = () => {
                     </p>
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-relaxed text-muted-foreground">
                       <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">{exercise.sets}</p>
-                      {exercise.isSuperset && (
+                      {supersetLabel && (
                         <p className="min-w-0 max-w-full [overflow-wrap:anywhere]">{t('dayplan.superset')}</p>
                       )}
                     </div>
