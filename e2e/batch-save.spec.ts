@@ -533,9 +533,9 @@ test.describe('App loads in E2E mode', () => {
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');
 
-    const renderedChildren = await page.locator('#root').evaluate((root) =>
+    // Pierwszy render czeka na słownik języka, więc pytamy do skutku.
+    await expect.poll(() => page.locator('#root').evaluate((root) =>
       Array.from(root.children).filter((child) => child.tagName !== 'SCRIPT').length
-    );
-    expect(renderedChildren).toBeGreaterThan(0);
+    )).toBeGreaterThan(0);
   });
 });

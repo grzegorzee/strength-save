@@ -22,6 +22,9 @@ export const navigateAndWait = async (page: Page, path: string) => {
   await page.goto(normalizedPath === '/' ? './#/' : `./#${normalizedPath}`);
   await page.waitForLoadState('domcontentloaded');
   await expect(page.locator('#root')).toBeVisible();
+  // React renderuje dopiero po pobraniu słownika aktywnego języka (osobny plik),
+  // więc sam #root bywa przez chwilę pusty.
+  await expect(page.locator('#root > *').first()).toBeAttached();
 };
 
 export const expectHashRoute = async (page: Page, path: string) => {
@@ -31,8 +34,7 @@ export const expectHashRoute = async (page: Page, path: string) => {
 };
 
 export const expectPageRendered = async (page: Page) => {
-  const rootChildCount = await page.locator('#root > *').count();
-  expect(rootChildCount).toBeGreaterThan(0);
+  await expect(page.locator('#root > *').first()).toBeAttached();
   await expect(page.getByRole('main')).toBeVisible();
   const hasError = await page.locator('text=Something went wrong').count();
   const hasErrorPl = await page.locator('text=Coś poszło nie tak').count();

@@ -23,15 +23,29 @@ if (oversized.length > 0) {
   process.exit(1);
 }
 
-const initialAssets = assets.filter((asset) =>
-  initialChunkPrefixes.some((prefix) => asset.name.startsWith(prefix)));
+// 2026-12-03: słowniki języków są osobnymi chunkami (src/i18n/index.ts), ale
+// słownik aktywnego języka i tak musi się pobrać przed pierwszym renderem.
+// Do paczki startowej liczymy więc największy z nich (najgorszy przypadek);
+// drugi język doładowuje się dopiero przy zmianie w Profilu.
+const localeChunkPattern = /^(pl|en)-[A-Za-z0-9_-]+\.js$/;
+const localeAssets = assets.filter((asset) => localeChunkPattern.test(asset.name));
+if (localeAssets.length === 0) {
+  console.error('Bundle budget: no locale chunk found (expected pl-*.js / en-*.js). If locales were renamed or inlined, update scripts/check-bundle-budget.mjs.');
+  process.exit(1);
+}
+const startLocale = localeAssets.reduce((largest, asset) => (asset.bytes > largest.bytes ? asset : largest));
+
+const initialAssets = [
+  ...assets.filter((asset) => initialChunkPrefixes.some((prefix) => asset.name.startsWith(prefix))),
+  startLocale,
+];
 const initialBytes = initialAssets.reduce((sum, asset) => sum + asset.bytes, 0);
 
 if (initialBytes > maxInitialBytes) {
-  console.error(`Initial bundle budget exceeded (${maxInitialBytes} bytes total for ${initialChunkPrefixes.join(', ')}):`);
+  console.error(`Initial bundle budget exceeded (${maxInitialBytes} bytes total for ${initialChunkPrefixes.join(', ')} + largest locale):`);
   initialAssets.forEach((asset) => console.error(`- ${asset.name}: ${asset.bytes} bytes`));
   console.error(`Total: ${initialBytes} bytes`);
   process.exit(1);
 }
 
-console.log(`Bundle budget passed: no chunk over ${maxBytes} bytes; initial JS ${initialBytes} bytes (limit ${maxInitialBytes}).`);
+console.log(`Bundle budget passed: no chunk over ${maxBytes} bytes; initial JS ${initialBytes} bytes incl. ${startLocale.name} (limit ${maxInitialBytes}).`);

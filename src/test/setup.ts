@@ -1,4 +1,12 @@
 import "@testing-library/jest-dom";
+import { registerLocale } from "@/i18n";
+import { pl } from "@/i18n/locales/pl";
+import { en } from "@/i18n/locales/en";
+
+// Aplikacja doładowuje słownik aktywnego języka przed renderem (main.tsx).
+// Testy renderują komponenty od razu, więc dostają oba słowniki z góry.
+registerLocale("pl", pl);
+registerLocale("en", en);
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,

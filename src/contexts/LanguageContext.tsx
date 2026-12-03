@@ -1,10 +1,10 @@
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from 'react';
 import {
-  locales, detectLanguage, translate,
+  LANGUAGE_STORAGE_KEY, firstLoadedLanguage, loadLocale, locales, resolveInitialLanguage, translate,
   type LanguageCode, type TranslationKey, type TParams,
 } from '@/i18n';
 
-const STORAGE_KEY = 'app-language';
+const STORAGE_KEY = LANGUAGE_STORAGE_KEY;
 
 interface LanguageContextValue {
   lang: LanguageCode;
@@ -20,16 +20,28 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [lang, setLangState] = useState<LanguageCode>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as LanguageCode | null;
-      if (saved && locales[saved]) return saved;
-    } catch { /* ignore */ }
-    return detectLanguage();
+    const initial = resolveInitialLanguage();
+    // Słownik startowego języka wczytuje main.tsx przed renderem. Gdyby się nie
+    // pobrał, lepszy inny wczytany język niż ekran pełen surowych kluczy.
+    return locales[initial] ? initial : (firstLoadedLanguage() ?? initial);
   });
 
+  // Ostatni wybór usera: dwa szybkie przełączenia nie mogą skończyć się
+  // językiem, którego słownik po prostu pobrał się później.
+  const requested = useRef<LanguageCode | null>(null);
   const setLang = useCallback((l: LanguageCode) => {
-    setLangState(l);
+    requested.current = l;
     try { localStorage.setItem(STORAGE_KEY, l); } catch { /* ignore */ }
+    if (locales[l]) {
+      setLangState(l);
+      return;
+    }
+    // Przełączamy dopiero po wczytaniu słownika (bez mignięcia kluczy). Przy
+    // braku sieci zostaje dotychczasowy język; wybór jest zapisany i wejdzie
+    // przy następnym starcie.
+    loadLocale(l)
+      .then(() => { if (requested.current === l) setLangState(l); })
+      .catch(() => { /* jw. */ });
   }, []);
 
   useEffect(() => {
