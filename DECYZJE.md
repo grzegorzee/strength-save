@@ -11,6 +11,29 @@
 
 ## DECYZJE
 
+### 2026-12-04: iOS 1.1.0 (156) w TestFlight i w kolejce App Review
+
+Właściciel zaakceptował umowę Apple („umowa zaakceptowana, możesz wgrywać”); blokada 403
+zeszła po ok. 4 minutach od jego wiadomości.
+- **Upload:** IPA z wpisu niżej (sha `1b25e602…457d50`, sprawdzony przed wysyłką),
+  `UPLOAD SUCCEEDED`, build 156 `VALID`. Jedno ostrzeżenie Apple (90725): od kwietnia 2027
+  paczki muszą być zbudowane z SDK iOS 27 (Xcode 27); dziś budujemy Xcode 26.6.
+- **TestFlight:** build w grupie wewnętrznej (`IN_BETA_TESTING`, dostępny od razu) i w grupie
+  zewnętrznej (czeka na Beta App Review).
+- **App Store:** wersja 1.1.0 utworzona (`AFTER_APPROVAL`, czyli publikacja zaraz po
+  akceptacji), „Co nowego” PL/EN jak w Google Play, kontakt i konto demo skopiowane z 1.0.3,
+  notatka do recenzji 3972 znaki (`release/ios/review-notes-1.1.0.txt`: ścieżka testu z 1.0,
+  opis pięciu nowości wg 2.3.1(a), zdanie o systemowym pasku zakładek, akapit o OTA
+  wg `docs/LIVE-UPDATES.md` §8). Zgłoszenie: `WAITING_FOR_REVIEW`.
+- Dowody: `release/ios/testflight-156.json`, `release/ios/appstore-1.1.0-156.json`;
+  `release-train.json`: iOS `testflight-delivered-verified`, web `index-D8OQRvT3.js`.
+- **Nie sprawdzone:** telefon właściciela ma iOS 27.0.1, a natywne menu było oglądane
+  tylko na symulatorze iOS 26.5 (Xcode 26.6 nie ma środowiska iOS 27). Pierwszy prawdziwy
+  test to TestFlight u właściciela.
+Do zrobienia: wynik App Review; test właściciela na iPhonie (menu na iOS 27, VoiceOver,
+powiększony tekst); po akceptacji sklepów data w changelogu landingu i `client_errors`
+po 1 h i 24 h; Xcode 27 przed kwietniem 2027.
+
 ### 2026-12-03: natywne dolne menu iOS z Liquid Glass (w iOS 1.1.0, build 156)
 
 Prośba właściciela („a da się liquid glass dorzucić do aplikacji na iOS?”, „jak tak to

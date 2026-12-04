@@ -1,0 +1,22 @@
+{
+  "recordedAt": "2026-12-04T08:40:14Z",
+  "appStoreVersion": {
+    "id": "2a509da0-4909-493a-a0c8-64502f471379",
+    "versionString": "1.1.0",
+    "appStoreState": "WAITING_FOR_REVIEW",
+    "releaseType": "AFTER_APPROVAL"
+  },
+  "build": {
+    "id": "b0cb37cc",
+    "version": "156",
+    "processingState": "VALID",
+    "upload": "UPLOAD SUCCEEDED 2026-12-04 09:36 CET"
+  },
+  "reviewSubmission": {
+    "id": "72814e84-563c-4720-b4e5-5113af488167",
+    "submittedDate": "2026-12-04T08:40:07.334Z",
+    "state": "WAITING_FOR_REVIEW"
+  },
+  "whatsNew": "release/android/production-2026-12-03-60/notes-pl.txt + notes-en.txt",
+  "reviewDetail": "kontakt i konto demo skopiowane z wersji 1.0.3; notatki: release/ios/review-notes-1.1.0.txt (3972 znaki)"
+}

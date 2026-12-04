@@ -1,0 +1,21 @@
+{
+  "verified_at": "2026-12-04T08:41:21.745233+00:00",
+  "source_commit": "6317093268d1943dc8520a1fa99fd2b7a19b80e4",
+  "artifact": {
+    "path": "build/ios/export/App.ipa",
+    "bytes": 25840566,
+    "sha256": "1b25e602a1c823fdc32e6c1e3c22d6f42448a021457ae0b87c1defe491457d50",
+    "version": "1.1.0",
+    "build": 156
+  },
+  "store_verification": {
+    "processingState": "VALID",
+    "buildId": "b0cb37cc",
+    "betaReviewState": "WAITING_FOR_REVIEW",
+    "internalBuildState": "IN_BETA_TESTING"
+  },
+  "upload": {
+    "result": "UPLOAD SUCCEEDED with no errors, 1 warning (90725: from April 2027 uploads need the iOS 27 SDK / Xcode 27)",
+    "at": "2026-12-04T09:36:24+01:00"
+  }
+}

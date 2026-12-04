@@ -31,7 +31,7 @@
     "url": "https://app.strengthsave.app/",
     "state": "deployed-verified",
     "deliveryEvidence": "audit/bug-reports-2026-09-16/web-delivery.json",
-    "verifiedDelivery": "live index-BEZF9jQO.js from 88934ec0 (2026-12-03)"
+    "verifiedDelivery": "live index-D8OQRvT3.js from 63170932 (2026-12-03)"
   },
   "functions": {
     "project": "fittracker-workouts",
@@ -43,16 +43,13 @@
   "ios": {
     "version": "1.1.0",
     "build": 156,
-    "state": "source-version-requires-current-delivery-verification",
+    "state": "testflight-delivered-verified",
     "priorDeliveryEvidence": "release/ios/testflight-155.json",
+    "deliveryEvidence": "release/ios/testflight-156.json",
     "appStoreReview": {
       "version": "1.1.0",
-      "state": "NOT_SUBMITTED",
-      "blockedBy": "App Store Connect API HTTP 403 REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED (2026-12-03); signed IPA 1.1.0 (156) built, upload waits for the account holder to accept the agreement",
-      "previous": {
-        "version": "1.0.3",
-        "evidence": "release/ios/appstore-1.0.3-155.json"
-      }
+      "state": "WAITING_FOR_REVIEW",
+      "evidence": "release/ios/appstore-1.1.0-156.json"
     }
   },
   "android": {
