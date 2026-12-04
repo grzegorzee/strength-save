@@ -1,0 +1,4 @@
+Co nowego w 1.1.1:
+• Przycisk „Trening” na środku dolnego menu: jednym dotknięciem otwiera dzisiejszy albo trwający trening.
+• Historia treningów jest teraz w Postępach, jako piąta zakładka.
+• Filtry w bazie ćwiczeń: mięśnie, sprzęt i ruch, tak jak przy wyborze ćwiczeń.

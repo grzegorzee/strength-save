@@ -1,0 +1,4 @@
+What's new in 1.1.1:
+• A Workout button in the middle of the bottom menu: one tap opens today's or the ongoing workout.
+• Workout history now lives in Progress, as its fifth tab.
+• Filters in the exercise library: muscles, equipment and movement, same as in the exercise picker.

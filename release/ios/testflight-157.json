@@ -1,0 +1,25 @@
+{
+  "verified_at": "2026-12-04T15:05:48.849912+00:00",
+  "source_commit": "9bede902da2c9474fb4a215aec500e6885018a43",
+  "artifact": {
+    "path": "build/ios/export/App.ipa",
+    "bytes": 25871762,
+    "sha256": "d51f623bacd0b87523d2273c4c8960321c31e6e0c6f710f67f75eb0615bb3f5c",
+    "version": "1.1.1",
+    "build": 157
+  },
+  "store_verification": {
+    "processingState": "VALID",
+    "buildId": "4f47453f",
+    "betaReviewState": "WAITING_FOR_REVIEW",
+    "internalBuildState": "IN_BETA_TESTING",
+    "externalBuildState": "WAITING_FOR_BETA_REVIEW",
+    "internalGroupHasBuild": true,
+    "externalGroupHasBuild": true
+  },
+  "upload": {
+    "result": "UPLOAD SUCCEEDED with no errors, 1 warning (90725: from April 2027 uploads need the iOS 27 SDK / Xcode 27)",
+    "at": "2026-12-04T15:57:18+01:00"
+  },
+  "notes": "The first attach to both TestFlight groups returned HTTP 404 right after processing (build not yet visible to the groups endpoint); a retry returned 204 and the readback lists build 157 in both groups."
+}

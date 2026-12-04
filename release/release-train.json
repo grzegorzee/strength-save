@@ -31,7 +31,7 @@
     "url": "https://app.strengthsave.app/",
     "state": "deployed-verified",
     "deliveryEvidence": "audit/bug-reports-2026-09-16/web-delivery.json",
-    "verifiedDelivery": "live index-D8OQRvT3.js from 63170932 (2026-12-03)"
+    "verifiedDelivery": "live index-DXegMp9U.js from 9bede902 (2026-12-04)"
   },
   "functions": {
     "project": "fittracker-workouts",
@@ -43,20 +43,22 @@
   "ios": {
     "version": "1.1.1",
     "build": 157,
-    "state": "source-version-requires-current-delivery-verification",
+    "state": "testflight-delivered-verified",
     "priorDeliveryEvidence": "release/ios/testflight-156.json",
+    "deliveryEvidence": "release/ios/testflight-157.json",
     "appStoreReview": {
-      "version": "1.1.0",
+      "version": "1.1.1",
       "state": "WAITING_FOR_REVIEW",
-      "evidence": "release/ios/appstore-1.1.0-156.json"
+      "evidence": "release/ios/appstore-1.1.1-157.json",
+      "replaces": "1.1.0 (156): submission withdrawn 2026-12-04 before review, version renamed to 1.1.1 (release/ios/appstore-1.1.0-156.json)"
     }
   },
   "android": {
     "version": "1.1.1",
     "versionCode": 61,
     "artifact": "android/app/build/outputs/bundle/release/app-release.aab",
-    "state": "source-version-requires-current-delivery-verification",
-    "playDeliveryEvidence": "release/android/production-2026-12-03-60/play-production.json",
+    "state": "internal-delivered-verified",
+    "playDeliveryEvidence": "release/android/production-2026-12-04-61/play-production.json",
     "internalTestUrl": "https://play.google.com/apps/internaltest/4699979891077312306",
     "storeListingDefaultLanguage": "en-US",
     "apiAccess": {
@@ -64,16 +66,17 @@
       "serviceAccount": "strength-save-play@fittracker-workouts.iam.gserviceaccount.com",
       "authentication": "ADC with short-lived service-account impersonation",
       "scope": "https://www.googleapis.com/auth/androidpublisher",
-      "evidence": "release/android/production-2026-12-03-60/play-api-check.json",
-      "checkCommand": "uv run scripts/google_play_check.py --expect-version 60"
+      "evidence": "release/android/production-2026-12-04-61/play-api-check.json",
+      "checkCommand": "uv run scripts/google_play_check.py --expect-version 61"
     },
     "billingReadiness": "RevenueCat connected; Play products blocked by missing merchant payments profile",
     "priorDeliveryEvidence": "release/android/production-2026-12-03-60/artifact.json",
-    "internalDeliveryEvidence": "release/android/production-2026-12-03-60/play-internal.json",
-    "artifactEvidence": "release/android/production-2026-12-03-60/artifact.json",
-    "sha256": "c8b364aab37ce6e4f49dc27223c7b3acbafdfb09387848e9fefab293cc805fac",
-    "productionCommittedAt": "2026-12-03",
-    "productionState": "production-committed-2026-12-03 (Google review/publikacja)"
+    "internalDeliveryEvidence": "release/android/production-2026-12-04-61/play-internal.json",
+    "artifactEvidence": "release/android/production-2026-12-04-61/artifact.json",
+    "sha256": "24336ae43e6fb0d6ef6d3e89a8674f26d96fc828a15b6b88f9a46b1a1648d02e",
+    "productionCommittedAt": "2026-12-04",
+    "productionState": "production-committed-2026-12-04 (track production: 1.1.1 (61) completed; Google review/publikacja)",
+    "deliveryEvidence": "release/android/production-2026-12-04-61/artifact.json"
   },
   "garmin": {
     "appId": "3b03f3dec24548779f335a38e08b013d",

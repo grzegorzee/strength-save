@@ -1,0 +1,25 @@
+{
+  "committed_at": "2026-12-04T14:59:04.558563+00:00",
+  "track": {
+    "track": "production",
+    "releases": [
+      {
+        "name": "1.1.1 (61)",
+        "versionCodes": [
+          "61"
+        ],
+        "releaseNotes": [
+          {
+            "language": "pl-PL",
+            "text": "Co nowego w 1.1.1:\n• Przycisk „Trening” na środku dolnego menu: jednym dotknięciem otwiera dzisiejszy albo trwający trening.\n• Historia treningów jest teraz w Postępach, jako piąta zakładka.\n• Filtry w bazie ćwiczeń: mięśnie, sprzęt i ruch, tak jak przy wyborze ćwiczeń."
+          },
+          {
+            "language": "en-US",
+            "text": "What's new in 1.1.1:\n• A Workout button in the middle of the bottom menu: one tap opens today's or the ongoing workout.\n• Workout history now lives in Progress, as its fifth tab.\n• Filters in the exercise library: muscles, equipment and movement, same as in the exercise picker."
+          }
+        ],
+        "status": "completed"
+      }
+    ]
+  }
+}

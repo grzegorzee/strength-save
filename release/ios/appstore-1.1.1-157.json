@@ -1,0 +1,19 @@
+{
+  "recordedAt": "2026-12-04T15:05:07Z",
+  "appStoreVersion": {
+    "id": "2a509da0-4909-493a-a0c8-64502f471379",
+    "versionString": "1.1.1",
+    "appStoreState": "WAITING_FOR_REVIEW",
+    "releaseType": "AFTER_APPROVAL"
+  },
+  "build": {
+    "id": "4f47453f",
+    "version": "157",
+    "processingState": "VALID"
+  },
+  "reviewSubmission": {
+    "id": "6e028366-66c3-4010-9690-9ee9b577af58",
+    "submittedDate": "2026-12-04T15:05:00.365Z",
+    "state": "WAITING_FOR_REVIEW"
+  }
+}

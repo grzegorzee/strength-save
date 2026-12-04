@@ -11,6 +11,43 @@
 
 ## DECYZJE
 
+### 2026-12-04: wydanie 1.1.1 (web, Android 61 w produkcji Google Play, iOS 157 w TestFlight i w kolejce App Review)
+
+Wydanie zmian z wpisu niżej, na stałej zgodzie właściciela („puszczaj od razu na proda na
+iOS i Android”). Backend bez zmian, więc Functions nie były wdrażane; bez OTA (nowe
+funkcje idą buildami sklepowymi).
+- **Web:** `npm run deploy` z `9bede902`, na żywo `index-DXegMp9U.js` (hash i pliki zgodne
+  z lokalnym buildem).
+- **Android 1.1.1 (61):** AAB 19 368 399 B, sha `24336ae4…48d02e`, podpis certyfikatem
+  uploadu, zgodność zasobów z `dist`, wyrównanie 16 KB. Ścieżka internal `completed`
+  z odczytem zwrotnym, potem produkcja: `1.1.0 (60)` → `1.1.1 (61)` `completed`
+  (publikacja po recenzji Google). Dowody: `release/android/production-2026-12-04-61/`.
+- **iOS 1.1.1 (157):** IPA 25 871 762 B, sha `d51f623b…bb3f5c`; przed wysyłką sprawdzone:
+  wersja i build, brak adresu serwera deweloperskiego, symbole `NativeTabBar` /
+  `PassthroughTabBar`, ikony zakładek z `TabWorkout`, zasoby WWW równe `dist`, podpis.
+  `UPLOAD SUCCEEDED` (to samo ostrzeżenie 90725 o SDK iOS 27 od kwietnia 2027), build
+  `VALID`. TestFlight: grupa wewnętrzna `IN_BETA_TESTING`, zewnętrzna czeka na Beta App
+  Review. Pierwsze podpięcie do grup zwróciło 404 (build tuż po przetworzeniu nie był
+  jeszcze widoczny dla grup); ponowienie 204, odczyt pokazuje 157 w obu grupach.
+- **App Store:** zgłoszenie 1.1.0 (156) wycofane przed recenzją (`DEVELOPER_REJECTED`),
+  ta sama wersja przemianowana na 1.1.1, „Co nowego” PL/EN rozszerzone o przycisk
+  „Trening”, Historię w Postępach i filtry biblioteki, notatka do recenzji 3962 znaki
+  (`release/ios/review-notes-1.1.1.txt`), podpięty build 157, zgłoszenie
+  `WAITING_FOR_REVIEW` (`AFTER_APPROVAL`). Dowody: `release/ios/testflight-157.json`,
+  `release/ios/appstore-1.1.1-157.json`; `appstore-1.1.0-156.json` zostaje jako historia.
+- **Po wdrożeniu:** brak błędów backendu z 2 h. W `client_errors` jeden wpis z iPhone'a na
+  1.1.1 (157), 15:06 UTC: `keep-awake-not-applied` (blokada wygaszania ekranu nie
+  potwierdziła się zaraz po włączeniu). To pierwszy taki wpis w 30 dniach retencji.
+  Kod blokady i ekranu treningu nie zmienił się między 156 a 157; aplikacja ponawia
+  blokadę przy każdej przerwie i po powrocie z tła. Przyczyna nieustalona (możliwe:
+  zwolnienie blokady w tej samej chwili albo start przy systemowym oknie TestFlight).
+  Do obserwacji, wpis w PLAN.
+- **Nie sprawdzone:** fizyczny iPhone (iOS 27) i fizyczny Android; VoiceOver, Dynamic
+  Type, iPad; dotknięcie koła w poziomie.
+Do zrobienia: wynik App Review, Beta App Review i recenzji Google; test właściciela na
+iPhonie; `client_errors` po 24 h (w tym `keep-awake-not-applied`); data w changelogu
+landingu po akceptacji sklepów; Xcode 27 przed kwietniem 2027.
+
 ### 2026-12-04: środkowy przycisk „Trening”, Historia w Postępach, filtry w Bazie ćwiczeń (1.1.1: iOS 157, Android 61)
 
 Właściciel pokazał makietę v3 ze środkowym przyciskiem i napisał „sprawdź sobie sam, coś
