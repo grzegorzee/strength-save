@@ -57,7 +57,9 @@ describe('selection button visual contract', () => {
     ['components/AddCardioDialog.tsx', 2, 2],
     ['components/PlateCalculatorSheet.tsx', 5, 5],
     ['components/PlanStartStep.tsx', 3, 3],
-    ['components/ExercisePicker.tsx', 6, 6],
+    ['components/ExercisePicker.tsx', 5, 6],
+    // Kafle filtrów (mięśnie, sprzęt, ruch) wspólne dla okna wyboru i Bazy ćwiczeń.
+    ['components/exercises/ExerciseFilters.tsx', 1, 3],
     ['pages/Profile.tsx', 1, 1],
     ['pages/Paywall.tsx', 1, 1],
     ['pages/ExerciseLibrary.tsx', 1, 1],
@@ -107,17 +109,21 @@ describe('selection button visual contract', () => {
   });
 
   it('keeps segmented tabs and warmup check rows keyboard-visible and named', () => {
-    const achievements = readFileSync(join(process.cwd(), 'src/pages/Achievements.tsx'), 'utf8');
+    // Rząd zakładek Postępów żyje we wspólnym komponencie (Historia też go pokazuje).
+    const achievements = readFileSync(join(process.cwd(), 'src/components/ProgressHeader.tsx'), 'utf8');
     const analytics = readFileSync(join(process.cwd(), 'src/pages/Analytics.tsx'), 'utf8');
     const warmup = readFileSync(join(process.cwd(), 'src/components/WarmupRoutineDialog.tsx'), 'utf8');
 
-    // X72: cztery pełne etykiety w spokojnym railu z podkreśleniem aktywnej.
-    expect(achievements).toContain('grid-cols-4');
+    // X72: pełne etykiety w spokojnym railu z podkreśleniem aktywnej; równe kolumny
+    // od 360 px, a gdy słowa się nie mieszczą, rząd się zawija (bez ucinania).
+    expect(achievements).toContain('flex-wrap');
+    expect(achievements).toContain('phone:flex-1');
     expect(achievements).toContain('border-b-2 border-primary');
     expect(achievements).toContain('border-b-2 border-transparent');
     expect(achievements).not.toContain('progress-more-trigger');
-    expect(achievements.match(/min-h-11/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(achievements.match(/focus-visible:ring-2/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    // Klasa dotyku i fokusu jest jedna, wspólna dla obu stanów zakładki.
+    expect(achievements).toMatch(/TAB_BASE = '[^']*min-h-11[^']*focus-visible:ring-2/);
+    expect(achievements.match(/\$\{TAB_BASE\}/g)?.length ?? 0).toBe(2);
     // Tydzień/Miesiąc to jeden kompaktowy segment, z jawnym stanem i fokusem.
     expect(analytics).toContain('analytics-period-control');
     expect(analytics.match(/aria-pressed=/g)?.length ?? 0).toBeGreaterThanOrEqual(2);

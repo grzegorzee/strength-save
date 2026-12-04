@@ -14,6 +14,8 @@ import { CreateCustomExerciseDialog } from '@/components/CreateCustomExerciseDia
 import { GroupTile } from '@/components/exercises/GroupTile';
 import { GroupHeader } from '@/components/exercises/GroupHeader';
 import { ExerciseListRow } from '@/components/exercises/ExerciseListRow';
+import { ActiveExerciseFilters, ExerciseFiltersButton, ExerciseFiltersSheet } from '@/components/exercises/ExerciseFilters';
+import { useExerciseFilters } from '@/hooks/useExerciseFilters';
 
 const categoryOrder: LibraryExercise['category'][] = [
   'chest', 'back', 'shoulders', 'legs', 'arms', 'core', 'glutes', 'calves', 'conditioning',
@@ -102,7 +104,8 @@ const ExerciseRow = ({ ex, onOpen, previewActive, onTogglePreview }: {
         <ExerciseVideoPreview animationUrl={animationUrl} active={previewActive} />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="truncate font-heading text-base font-bold uppercase leading-tight tracking-tight">{localizeExerciseName(ex.name, lang)}</h3>
+        {/* Jak wiersz listy grupy (v3): do dwóch linii, obcięte warianty były nie do odróżnienia. */}
+        <h3 className="line-clamp-2 font-heading text-base font-bold uppercase leading-tight tracking-tight">{localizeExerciseName(ex.name, lang)}</h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em] text-primary">
             {localizeCategory(ex.category, lang)}
@@ -139,6 +142,9 @@ const ExerciseLibrary = () => {
   const [activePreviewName, setActivePreviewName] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  // Ten sam przycisk i arkusz filtrów co w oknie wyboru ćwiczeń (mięśnie, sprzęt,
+  // ruch). Działa na całą bazę: z aktywnym filtrem poziom 1 pokazuje płaską listę.
+  const filters = useExerciseFilters();
 
   // Customy z kategoria z taksonomii licza sie do swoich grup; reszta do grupy Wlasne.
   const customInGroups = useMemo(
@@ -173,14 +179,11 @@ const ExerciseLibrary = () => {
   }, [customInGroups, customOutsideTaxonomy]);
 
   const q = searchQuery.toLowerCase().trim();
-  const searchResults = useMemo(
-    () => (q ? exerciseLibrary.filter((ex) => matchesSearch(ex, q)) : []),
-    [q],
-  );
-  const customSearchResults = useMemo(
-    () => (q ? customExercises.filter((ex) => matchesSearch(ex, q)) : []),
-    [q, customExercises],
-  );
+  const filtering = filters.active.length > 0;
+  const showResults = q !== '' || filtering;
+  const matchesResults = (ex: LibraryExercise) => (q === '' || matchesSearch(ex, q)) && filters.matches(ex);
+  const searchResults = showResults ? exerciseLibrary.filter(matchesResults) : [];
+  const customSearchResults = showResults ? customExercises.filter(matchesResults) : [];
 
   // ===== Poziom 2: widok grupy =====
   if (activeGroup) {
@@ -264,31 +267,35 @@ const ExerciseLibrary = () => {
   // ===== Poziom 1: search + siatka grup =====
   return (
     <div className="space-y-6">
-      {/* Search globalny */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          data-testid="exercise-search"
-          placeholder={t('exercises.search')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-12 rounded-full border-0 bg-surface-lowest pl-11"
-        />
+      {/* Search globalny + przycisk filtrów (jak w oknie wyboru ćwiczeń) */}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            data-testid="exercise-search"
+            placeholder={t('exercises.search')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-12 rounded-full border-0 bg-surface-lowest pl-11"
+          />
+        </div>
+        <ExerciseFiltersButton filters={filters} scope="library" />
       </div>
+      <ActiveExerciseFilters filters={filters} scope="library" />
 
       {/* Eyebrow + licznik calej biblioteki (edge case 6: suma kafli) */}
       <div className="flex items-end justify-between gap-3">
         <p className="text-label-md font-bold uppercase tracking-[0.12em] text-primary">
-          {q ? t('exercises.title') : t('exercises.muscleGroups')}
+          {showResults ? t('exercises.title') : t('exercises.muscleGroups')}
         </p>
         <span data-testid="library-count" className="eyebrow-mono shrink-0 font-bold text-muted-foreground">
           {t('exercises.inLibrary', { n: totalCount })}
         </span>
       </div>
 
-      {q ? (
-        // Niepusta fraza → plaska lista wynikow z podgladem wideo (edge case 1)
-        <div className="space-y-2">
+      {showResults ? (
+        // Niepusta fraza albo aktywny filtr → plaska lista wynikow z podgladem wideo (edge case 1)
+        <div className="space-y-2" data-testid="library-results">
           {customSearchResults.map((ex) => (
             <div key={ex.id} className="rounded-xl bg-surface-low">
               <ExerciseListRow name={localizeExerciseName(ex.name, lang)} thumbName={ex.name} typeLabel={t(typeLabelKey(ex))} />
@@ -305,7 +312,7 @@ const ExerciseLibrary = () => {
           ))}
           {searchResults.length === 0 && customSearchResults.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              {t('exercises.noResultsFor', { query: searchQuery })}
+              {q ? t('exercises.noResultsFor', { query: searchQuery }) : t('exercises.noResults')}
             </p>
           )}
         </div>
@@ -348,6 +355,12 @@ const ExerciseLibrary = () => {
           </button>
         </>
       )}
+
+      <ExerciseFiltersSheet
+        filters={filters}
+        totalResults={showResults ? searchResults.length + customSearchResults.length : totalCount}
+        scope="library"
+      />
 
       {/* X28 WP-A: kompaktowy dialog-formularz zamiast pickera z listą biblioteki */}
       <CreateCustomExerciseDialog

@@ -6,21 +6,17 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toggleButtonClasses } from '@/components/ui/chip-button';
 import { ExerciseThumb } from '@/components/exercises/ExerciseThumb';
-import {
-  exerciseLibrary, categoryLabels, EQUIPMENT_KEYS, MOVEMENT_KEYS,
-  type LibraryExercise, type ExerciseEquipment, type ExerciseMovement,
-} from '@/data/exerciseLibrary';
+import { ActiveExerciseFilters, ExerciseFiltersButton, ExerciseFiltersSheet } from '@/components/exercises/ExerciseFilters';
+import { EXERCISE_CATEGORY_KEYS as CATEGORY_KEYS, useExerciseFilters } from '@/hooks/useExerciseFilters';
+import { exerciseLibrary, categoryLabels, type LibraryExercise } from '@/data/exerciseLibrary';
 import type { CustomExercise, CustomExerciseInput } from '@/hooks/useCustomExercises';
-import { Search, Plus, UserPlus, Loader2, ChevronDown, SlidersHorizontal, Check, X, Repeat } from 'lucide-react';
+import { Search, Plus, UserPlus, Loader2, ChevronDown, Check, Repeat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/contexts/LanguageContext';
-import type { TranslationKey } from '@/i18n';
 import { localizeCategory, localizeExerciseName } from '@/data/exercise-i18n';
 import { matchesQuery } from '@/lib/search-utils';
 import { toast } from '@/hooks/use-toast';
@@ -29,29 +25,6 @@ import { reportClientErrorWithCurrentUid } from '@/lib/global-error-telemetry';
 const CUSTOM_SAVE_FEEDBACK_TIMEOUT_MS = 8_000;
 /** Ile ostatnio używanych ćwiczeń pokazuje pierwsza sekcja listy. */
 const RECENT_LIMIT = 5;
-
-type Category = LibraryExercise['category'];
-const CATEGORY_KEYS = Object.keys(categoryLabels) as Category[];
-type FilterTab = 'muscles' | 'equipment' | 'movement';
-
-// Własne ćwiczenia nie mają pola sprzętu; flaga masy ciała wystarcza, żeby
-// filtr „Masa ciała" ich nie gubił. Reszta własnych znika przy filtrze sprzętu.
-const equipmentOf = (ex: LibraryExercise): ExerciseEquipment | undefined =>
-  ex.equipment ?? (ex.isBodyweight ? 'bodyweight' : undefined);
-
-const toggleInSet = <T,>(set: ReadonlySet<T>, value: T): ReadonlySet<T> => {
-  const next = new Set(set);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
-};
-
-// Kafel filtra = ten sam wzór co dotychczasowa siatka partii (X35a WP-A).
-const filterTileClasses = (on: boolean) => cn(
-  'flex min-h-[38px] touch-manipulation select-none items-center justify-center rounded-xl px-1.5 py-1.5 text-center text-[11px] font-bold uppercase leading-tight tracking-wide transition-colors',
-  toggleButtonClasses(on),
-  on ? 'bg-primary text-primary-foreground' : 'bg-surface-highest text-muted-foreground',
-);
 
 export interface ExercisePickerProps {
   open: boolean;
@@ -103,13 +76,9 @@ export const ExercisePicker = ({
   const { t, lang } = useTranslation();
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  // v3: partie jako zbiór (można łączyć); pusty zbiór = wszystkie.
-  const [muscles, setMuscles] = useState<ReadonlySet<Category>>(() => new Set(initialCategory ? [initialCategory] : []));
-  // Etap 2: sprzęt i wzorzec ruchu. W zakładce opcje się sumują (lub), między zakładkami zawężają (i).
-  const [equipment, setEquipment] = useState<ReadonlySet<ExerciseEquipment>>(() => new Set());
-  const [movement, setMovement] = useState<ReadonlySet<ExerciseMovement>>(() => new Set());
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [filterTab, setFilterTab] = useState<FilterTab>('muscles');
+  // v3: partie, sprzęt i ruch mieszkają w arkuszu „Filtry" (wspólnym z Bazą ćwiczeń).
+  const filters = useExerciseFilters(initialCategory);
+  const { reset: resetFilters } = filters;
   const [picked, setPicked] = useState<LibraryExercise | null>(null);
   const multiple = Boolean(onPickMany);
   const [selected, setSelected] = useState<LibraryExercise[]>([]);
@@ -125,18 +94,14 @@ export const ExercisePicker = ({
     if (!open) return;
     setSearch('');
     setSearchFocused(false);
-    setMuscles(new Set(initialCategory ? [initialCategory] : []));
-    setEquipment(new Set());
-    setMovement(new Set());
-    setFiltersOpen(false);
-    setFilterTab('muscles');
+    resetFilters(initialCategory);
     setPicked(null);
     setSelected([]);
     // Nierozstrzygnięty zapis zachowujemy także po zamknięciu pickera. Dzięki
     // temu ponowne otwarcie nie może przypadkiem wysłać drugiego addDoc.
     if (!pendingCustomSaveRef.current) setCustomForm(null);
     setIsSavingCustom(false);
-  }, [open, initialCategory]);
+  }, [open, initialCategory, resetFilters]);
 
   const handleOpenChange = (nextOpen: boolean) => {
     onOpenChange(nextOpen);
@@ -145,13 +110,9 @@ export const ExercisePicker = ({
   const excluded = new Set(excludeNames ?? []);
   const matchesFilters = (ex: LibraryExercise) => {
     if (excluded.has(ex.name)) return false;
-    const matchesCategory = muscles.size === 0 || muscles.has(ex.category);
-    const exEquipment = equipmentOf(ex);
-    const matchesEquipment = equipment.size === 0 || (exEquipment !== undefined && equipment.has(exEquipment));
-    const matchesMovement = movement.size === 0 || (ex.movement !== undefined && movement.has(ex.movement));
     // Szukamy bez polskich znaków po nazwie PL, EN oraz kategorii.
     const matchesSearch = matchesQuery(search, [ex.name, localizeExerciseName(ex.name, 'en'), localizeCategory(ex.category, lang)]);
-    return matchesCategory && matchesEquipment && matchesMovement && matchesSearch;
+    return filters.matches(ex) && matchesSearch;
   };
   const matchingCustom = (customExercises ?? []).filter(matchesFilters);
   const matchingLibrary = exerciseLibrary.filter(matchesFilters);
@@ -175,30 +136,6 @@ export const ExercisePicker = ({
   const filteredCustom = matchingCustom.filter((ex) => !recentShown.has(ex.name));
   const filtered = matchingLibrary.filter((ex) => !recentShown.has(ex.name));
   const totalResults = recent.length + filteredCustom.length + filtered.length;
-
-  const toggleMuscle = (key: Category) => setMuscles((prev) => toggleInSet(prev, key));
-  const equipmentLabel = (key: ExerciseEquipment) => t(`picker.equipment.${key}` as TranslationKey);
-  const movementLabel = (key: ExerciseMovement) => t(`picker.movement.${key}` as TranslationKey);
-  // Aktywne filtry w stałej kolejności (partie, sprzęt, ruch): kafle nad listą i licznik na przycisku.
-  const activeFilters: { id: string; label: string; remove: () => void }[] = [
-    ...CATEGORY_KEYS.filter((key) => muscles.has(key)).map((key) => ({
-      id: `muscle-${key}`, label: localizeCategory(key, lang), remove: () => toggleMuscle(key),
-    })),
-    ...EQUIPMENT_KEYS.filter((key) => equipment.has(key)).map((key) => ({
-      id: `equipment-${key}`, label: equipmentLabel(key), remove: () => setEquipment((prev) => toggleInSet(prev, key)),
-    })),
-    ...MOVEMENT_KEYS.filter((key) => movement.has(key)).map((key) => ({
-      id: `movement-${key}`, label: movementLabel(key), remove: () => setMovement((prev) => toggleInSet(prev, key)),
-    })),
-  ];
-  const clearFilters = () => {
-    setMuscles(new Set());
-    setEquipment(new Set());
-    setMovement(new Set());
-  };
-  const tabLabel = (key: FilterTab, count: number) => (
-    count > 0 ? `${t(`picker.filter.${key}` as TranslationKey)} · ${count}` : t(`picker.filter.${key}` as TranslationKey)
-  );
 
   const isSelected = (ex: LibraryExercise) => (multiple
     ? selected.some((item) => item.name === ex.name)
@@ -318,7 +255,7 @@ export const ExercisePicker = ({
             {' · '}
             {/* Biblioteka: sprzęt. Własne ćwiczenie bez tego pola: dawny podpis (masa ciała / typ). */}
             {ex.equipment
-              ? equipmentLabel(ex.equipment)
+              ? filters.equipmentLabel(ex.equipment)
               : ex.isBodyweight
                 ? t('picker.bodyweight')
                 : ex.type === 'compound' ? t('planbuilder.compound') : t('planbuilder.isolation')}
@@ -382,49 +319,13 @@ export const ExercisePicker = ({
                 <ChevronDown className="h-5 w-5" />
               </button>
             ) : (
-              // Licznik w osobnym spanie: plakietka wystaje poza przycisk, a nie może
-              // powiększać jego pola dotyku ani zasłaniać ikony.
-              <span className="relative shrink-0">
-                <button
-                  type="button"
-                  data-testid="picker-filters-button"
-                  aria-label={t('picker.filters')}
-                  aria-haspopup="dialog"
-                  className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-highest text-foreground transition-colors hover:bg-surface-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => setFiltersOpen(true)}
-                >
-                  <SlidersHorizontal className="h-5 w-5" />
-                </button>
-                {activeFilters.length > 0 && (
-                  <span
-                    data-testid="picker-filters-count"
-                    className="pointer-events-none absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold leading-none text-primary-foreground"
-                  >
-                    {activeFilters.length}
-                  </span>
-                )}
-              </span>
+              <ExerciseFiltersButton filters={filters} scope="picker" />
             )}
           </div>
 
           {/* v3: siatka partii mieszka w arkuszu „Filtry"; tu zostają tylko aktywne
               filtry jako kafle do zdjęcia jednym tapnięciem. */}
-          {activeFilters.length > 0 && (
-            <div className="flex flex-wrap gap-1.5" data-testid="picker-active-filters">
-              {activeFilters.map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  aria-label={t('picker.removeFilter', { name: filter.label })}
-                  onClick={filter.remove}
-                  className={cn(filterTileClasses(true), 'gap-1.5 px-3')}
-                >
-                  {filter.label}
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ))}
-            </div>
-          )}
+          <ActiveExerciseFilters filters={filters} scope="picker" />
           {/* X28 WP-A: przycisk NAD scrollowaną listą — widoczny bez scrollowania
               niezależnie od długości listy (wcześniej ginął nad ~200 pozycjami). */}
           {onCreateCustomExercise && !customForm && !searchFocused && (
@@ -434,7 +335,7 @@ export const ExercisePicker = ({
               className="w-full gap-1.5"
               onClick={() => setCustomForm({
                 name: search.trim(),
-                category: CATEGORY_KEYS.find((key) => muscles.has(key)) ?? 'chest',
+                category: CATEGORY_KEYS.find((key) => filters.muscles.has(key)) ?? 'chest',
                 isBodyweight: false,
                 type: 'compound',
               })}
@@ -609,92 +510,8 @@ export const ExercisePicker = ({
           </div>
         )}
 
-        {/* Arkusz NAD oknem wyboru (nested: nie zamyka rodzica, warstwa wyżej).
-            Filtry działają od razu na liście pod spodem; przycisk tylko zamyka arkusz. */}
-        <Sheet nested open={filtersOpen} onOpenChange={setFiltersOpen}>
-          <SheetContent
-            nested
-            side="bottom"
-            data-testid="picker-filters-sheet"
-            className="max-h-[92vh] rounded-t-2xl"
-            onOpenAutoFocus={(event) => event.preventDefault()}
-          >
-            <SheetHeader className="text-left">
-              <p className="eyebrow-mono text-muted-foreground">{t('picker.filtersEyebrow')}</p>
-              <SheetTitle className="font-heading text-2xl font-bold uppercase">{t('picker.filters')}</SheetTitle>
-              <SheetDescription className="sr-only">{t('picker.filtersDescription')}</SheetDescription>
-            </SheetHeader>
-
-            {/* Zakładki z ui/tabs (jak w Postępach). Stała wysokość treści: arkusz nie
-                skacze przy zmianie zakładki (najdłuższa siatka ma 5 rzędów kafli). */}
-            <Tabs value={filterTab} onValueChange={(value) => setFilterTab(value as FilterTab)} className="mt-4">
-              <TabsList className="w-full">
-                <TabsTrigger value="muscles" className="min-w-0 flex-1 text-xs">{tabLabel('muscles', muscles.size)}</TabsTrigger>
-                <TabsTrigger value="equipment" className="min-w-0 flex-1 text-xs">{tabLabel('equipment', equipment.size)}</TabsTrigger>
-                <TabsTrigger value="movement" className="min-w-0 flex-1 text-xs">{tabLabel('movement', movement.size)}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="muscles" className="mt-3 min-h-[15.5rem]">
-                <div className="grid grid-cols-3 gap-1.5" data-testid="picker-category-grid">
-                  {CATEGORY_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={muscles.has(key)}
-                      onClick={() => toggleMuscle(key)}
-                      className={filterTileClasses(muscles.has(key))}
-                    >
-                      {localizeCategory(key, lang)}
-                    </button>
-                  ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="equipment" className="mt-3 min-h-[15.5rem]">
-                <div className="grid grid-cols-2 gap-1.5" data-testid="picker-equipment-grid">
-                  {EQUIPMENT_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={equipment.has(key)}
-                      onClick={() => setEquipment((prev) => toggleInSet(prev, key))}
-                      className={filterTileClasses(equipment.has(key))}
-                    >
-                      {equipmentLabel(key)}
-                    </button>
-                  ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="movement" className="mt-3 min-h-[15.5rem]">
-                <div className="grid grid-cols-2 gap-1.5" data-testid="picker-movement-grid">
-                  {MOVEMENT_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={movement.has(key)}
-                      onClick={() => setMovement((prev) => toggleInSet(prev, key))}
-                      className={filterTileClasses(movement.has(key))}
-                    >
-                      {movementLabel(key)}
-                    </button>
-                  ))}
-                </div>
-              </TabsContent>
-            </Tabs>
-
-            <div className="mt-3 flex gap-2">
-              <Button
-                variant="outline"
-                className="min-h-11 flex-1"
-                disabled={activeFilters.length === 0}
-                onClick={clearFilters}
-              >
-                {t('picker.clearFilters')}
-              </Button>
-              <Button className="min-h-11 flex-[2]" onClick={() => setFiltersOpen(false)}>
-                {t('picker.showResults', { n: totalResults })}
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
+        {/* Arkusz NAD oknem wyboru (nested: nie zamyka rodzica, warstwa wyżej). */}
+        <ExerciseFiltersSheet filters={filters} totalResults={totalResults} scope="picker" nested />
       </DialogContent>
     </Dialog>
   );
