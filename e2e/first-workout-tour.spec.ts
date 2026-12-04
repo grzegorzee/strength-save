@@ -250,17 +250,19 @@ const runFullSequence = async (page: Page, lang: Lang, shotsDir: string | null) 
 
   // Rozdział zakładek: tap w podświetloną zakładkę przenosi dalej.
   await expect(page).toHaveURL(/#\/$/);
-  for (const [id, path, name] of [
-    ['plan', '/plan', '08-tab-plan'],
-    ['history', '/history', '09-tab-history'],
-    ['progress', '/achievements', '10-tab-progress'],
-    ['profile', '/profile', '11-tab-profile'],
+  // 2026-12-04: Historia jest widokiem Postępów, więc jej krok idzie po Postępach
+  // i wskazuje zakładkę „Historia" w rzędzie zakładek Postępów.
+  for (const [id, target, path, name] of [
+    ['plan', 'nav-plan', '/plan', '08-tab-plan'],
+    ['progress', 'nav-progress', '/achievements', '09-tab-progress'],
+    ['history', 'progress-history', '/history', '10-tab-history'],
+    ['profile', 'nav-profile', '/profile', '11-tab-profile'],
   ] as const) {
     await expect(page.getByTestId(`tour-step-tab-${id}`)).toBeVisible();
     if (id === 'plan') await expect(page.getByTestId('tour-step-tab-plan')).toContainText(T.tabPlan);
     await expectStepGeometry(page);
     await snap(name);
-    await page.locator(`[data-tour="nav-${id}"]`).click();
+    await page.locator(`[data-tour="${target}"]`).click();
     await expect(page).toHaveURL(new RegExp(`#${path}$`));
   }
   await expect(page.getByTestId('tour-step-tabs-done')).toContainText(T.tabsDone);
@@ -375,8 +377,9 @@ test.describe('Przewodnik v2: Pomiń, wyjścia, przerwania', () => {
       }
     }, LOCAL_KEY);
     await navigateAndWait(page, '/plan');
-    // Wznowienie rozdziału od zapamiętanego kroku.
-    await expect(page.getByTestId('tour-step-tab-history')).toBeVisible();
+    // Wznowienie rozdziału od zapamiętanego kroku. Krok Historii ma cel tylko na
+    // ekranie Postępów, więc wznowienie zaczyna od Postępów (cel zawsze na ekranie).
+    await expect(page.getByTestId('tour-step-tab-progress')).toBeVisible();
     await page.getByTestId('tour-skip').click();
     await expectNoStuckOverlay(page);
     expect((await localTour(page))?.outcome).toBe('skipped');

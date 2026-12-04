@@ -107,6 +107,16 @@ describe('stan lokalny i chmurowy', () => {
     expect(readLocalAppTour('u4')).toBeNull();
   });
 
+  // 2026-12-04: krok Historii ma cel tylko na ekranie Postępów (zakładka w ich
+  // rzędzie). Stan zapisany na tym kroku, także sprzed zmiany menu, wznawia się
+  // od Postępów, żeby przewodnik nie stanął na ekranie bez celu.
+  it('wznowienie na kroku Historii zaczyna od Postępów', () => {
+    writeLocalAppTour('u5', { stage: 'tabs', step: 'tab-history' });
+    expect(readLocalAppTour('u5')).toEqual({ stage: 'tabs', step: 'tab-progress' });
+    writeLocalAppTour('u6', { stage: 'tabs', step: 'tab-profile' });
+    expect(readLocalAppTour('u6')).toEqual({ stage: 'tabs', step: 'tab-profile' });
+  });
+
   it('readCloudAppTour przyjmuje tylko done/skipped', () => {
     expect(readCloudAppTour({ status: 'done', at: '2026-09-29T10:00:00Z' })).toEqual({ status: 'done', at: '2026-09-29T10:00:00Z' });
     expect(readCloudAppTour({ status: 'skipped' })).toEqual({ status: 'skipped', at: '' });
@@ -129,7 +139,10 @@ describe('stan lokalny i chmurowy', () => {
     for (const chunk of ['first-set', 'after-set', 'tabs'] as const) {
       expect([...PRACTICE_TOUR_STEPS, ...TABS_TOUR_STEPS].filter((s) => s.chunk === chunk).length).toBeLessThanOrEqual(4);
     }
-    expect(TABS_TOUR_STEPS.map((s) => s.id)).toEqual(['tab-plan', 'tab-history', 'tab-progress', 'tab-profile', 'tabs-done']);
+    // 2026-12-04: Historia jest widokiem Postępów, więc jej krok idzie po Postępach
+    // i celuje w zakładkę „Historia" w rzędzie zakładek Postępów, nie w dolne menu.
+    expect(TABS_TOUR_STEPS.map((s) => s.id)).toEqual(['tab-plan', 'tab-progress', 'tab-history', 'tab-profile', 'tabs-done']);
+    expect(TABS_TOUR_STEPS.find((s) => s.id === 'tab-history')?.target).toBe('[data-tour="progress-history"]');
   });
 
   it('countCheckedSets liczy każdą odhaczoną serię (także rozgrzewkową)', () => {
@@ -467,16 +480,17 @@ describe('AppTour: Dashboard (zaproszenie) i rozdział zakładek', () => {
     const onAction = vi.fn();
     render(
       <LanguageProvider>
-        {['plan', 'history', 'progress', 'profile'].map((id) => (
+        {['plan', 'progress', 'profile'].map((id) => (
           <a key={id} data-tour={`nav-${id}`} href={`#${id}`}>{id}</a>
         ))}
+        <button type="button" data-tour="progress-history">history</button>
         <AppTour steps={TABS_TOUR_STEPS} onAction={onAction} onComplete={onComplete} onSkip={vi.fn()} />
       </LanguageProvider>,
     );
     await screen.findByTestId('tour-step-tab-plan');
     expect(screen.getByTestId('tour-progress').textContent).toBe('Krok 1 z 4');
     await nextFrame();
-    for (const [id, next] of [['plan', 'history'], ['history', 'progress'], ['progress', 'profile'], ['profile', 'tabs-done']] as const) {
+    for (const [id, next] of [['plan', 'progress'], ['progress', 'history'], ['history', 'profile'], ['profile', 'tabs-done']] as const) {
       fireEvent.click(screen.getByText(id));
       await screen.findByTestId(next === 'tabs-done' ? 'tour-step-tabs-done' : `tour-step-tab-${next}`);
     }

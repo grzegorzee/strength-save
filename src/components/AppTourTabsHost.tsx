@@ -4,7 +4,7 @@ import { useAppTour } from '@/hooks/useAppTour';
 import { PRACTICE_PATH, TABS_TOUR_STEPS } from '@/lib/first-workout-tour';
 
 // Przewodnik nowego konta, rozdział zakładek: jeden spotlight na zakładkę
-// dolnego paska (Plan, Historia, Postępy, Profil), tap w zakładkę = przejście,
+// (Plan, Postępy, Historia w rzędzie Postępów, Profil), tap w zakładkę = przejście,
 // na końcu dymek „gotowe”. Host żyje w Layout, więc przeżywa zmianę trasy.
 // Tylko wskazanie, żadnych akcji na danych: działa na każdym stanie konta
 // (także pustym). Nigdy nad prawdziwym treningiem ani treningiem próbnym.

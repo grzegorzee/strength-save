@@ -127,9 +127,11 @@ describe('X72: płaska nawigacja mobilnych Postępów', () => {
   it('ma jeden główny poziom bez menu i bez ucinania etykiet', () => {
     renderPage('/achievements');
 
+    // 2026-12-04: piąty widok „Historia" (tylko telefon) po wejściu środkowego
+    // przycisku „Trening" do dolnego menu. Dalej jeden poziom, bez menu i ucinania.
     const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(4);
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Wyniki', 'Wykresy', 'Rekordy', 'Odznaki']);
+    expect(tabs).toHaveLength(5);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Wyniki', 'Wykresy', 'Rekordy', 'Odznaki', 'Historia']);
     tabs.forEach((tab) => expect(tab.innerHTML).not.toContain('truncate'));
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByTestId('progress-more-trigger')).not.toBeInTheDocument();

@@ -29,6 +29,8 @@ export const en: Record<keyof typeof pl, string> = {
 
   'nav.dashboard': 'Dashboard',
   'nav.today': 'Today',
+  'nav.workout': 'Workout',
+  'nav.workoutAria': 'Workout: open today\'s or the ongoing workout',
   'nav.expand': 'Expand navigation',
   'nav.collapse': 'Collapse navigation',
   'a11y.close': 'Close dialog',

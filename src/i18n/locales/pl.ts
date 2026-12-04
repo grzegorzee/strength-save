@@ -30,6 +30,8 @@ export const pl = {
   // nawigacja
   'nav.dashboard': 'Dashboard',
   'nav.today': 'Dzisiaj',
+  'nav.workout': 'Trening',
+  'nav.workoutAria': 'Trening: otwórz dzisiejszy albo trwający trening',
   'nav.expand': 'Rozwiń nawigację',
   'nav.collapse': 'Zwiń nawigację',
   'a11y.close': 'Zamknij okno',

@@ -5,6 +5,7 @@ import {
   Loader2, Search, SlidersHorizontal, Trash2,
 } from 'lucide-react';
 import { EmailWorkoutDialog } from '@/components/EmailWorkoutDialog';
+import { ProgressHeader } from '@/components/ProgressHeader';
 import { Button } from '@/components/ui/button';
 import { toggleButtonClasses } from '@/components/ui/chip-button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -416,21 +417,31 @@ const WorkoutHistory = () => {
     return groups;
   }, [filteredWorkouts, lang]);
 
+  // 2026-12-04 (decyzja właściciela): na telefonie Historia jest widokiem Postępów,
+  // więc ma ten sam rząd zakładek. Na dużym ekranie zostaje osobną pozycją w menu.
+  const progressTabs = <div className="desktop-shell:hidden"><ProgressHeader view="history" /></div>;
+
   if (!isLoaded) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-pulse text-muted-foreground">{t('common.loading')}</div>
+      <div className="space-y-6">
+        {progressTabs}
+        <div className="flex items-center justify-center h-64">
+          <div className="animate-pulse text-muted-foreground">{t('common.loading')}</div>
+        </div>
       </div>
     );
   }
 
   if (error && workouts.length === 0) {
     return (
-      <div role="alert" className="mx-auto flex min-h-64 max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-        <p className="text-destructive">{t('history.loadFailed')}</p>
-        <Button type="button" variant="outline" onClick={retry}>
-          {t('history.retryLoad')}
-        </Button>
+      <div className="space-y-6">
+        {progressTabs}
+        <div role="alert" className="mx-auto flex min-h-64 max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
+          <p className="text-destructive">{t('history.loadFailed')}</p>
+          <Button type="button" variant="outline" onClick={retry}>
+            {t('history.retryLoad')}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -556,6 +567,7 @@ const WorkoutHistory = () => {
 
   return (
     <div className="space-y-6">
+      {progressTabs}
       {/* Wspólny AppHeader pokazuje klikalny licznik all-time oraz dzwonek na
           każdej głównej zakładce. Historia nie dokłada drugiego licznika do
           tego samego klastra; akcje filtrów pojawiają się dopiero w liście. */}

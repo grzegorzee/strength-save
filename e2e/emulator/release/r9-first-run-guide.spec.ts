@@ -121,9 +121,16 @@ for (const lang of ['pl', 'en'] as const) {
     await page.getByTestId('practice-show-tabs').click();
 
     // Przegląd zakładek.
-    for (const [id, path] of [['plan', '/plan'], ['history', '/history'], ['progress', '/achievements'], ['profile', '/profile']] as const) {
+    // 2026-12-04: Historia jest widokiem Postępów (środek menu to przycisk „Trening"),
+    // więc przewodnik pokazuje ją po Postępach, na rzędzie zakładek tego ekranu.
+    for (const [id, target, path] of [
+      ['plan', 'nav-plan', '/plan'],
+      ['progress', 'nav-progress', '/achievements'],
+      ['history', 'progress-history', '/history'],
+      ['profile', 'nav-profile', '/profile'],
+    ] as const) {
       await expect(page.getByTestId(`tour-step-tab-${id}`)).toBeVisible();
-      await page.locator(`[data-tour="nav-${id}"]`).click();
+      await page.locator(`[data-tour="${target}"]`).click();
       await expect(page).toHaveURL(new RegExp(`#${path}$`));
     }
     await expect(page.getByTestId('tour-step-tabs-done')).toBeVisible();

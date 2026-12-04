@@ -38,7 +38,8 @@ test('przerwa pozostaje nad całym navem po obrocie i powiększeniu tekstu', asy
       return navRect && restRect ? navRect.y - (restRect.y + restRect.height) : -1;
     }, { message: `${width}×${height}/${fontSize}: pasek musi zostawić 8px nad całym navem` }).toBeGreaterThanOrEqual(7.5);
 
-    const navGeometry = await nav.getByRole('link').evaluateAll(links => links.map(link => {
+    // 2026-12-04: cztery zakładki i przycisk „Trening" pośrodku (koło wystaje nad pasek).
+    const navGeometry = await nav.locator('a, button').evaluateAll(links => links.map(link => {
       const bounds = link.getBoundingClientRect();
       const icon = link.querySelector('svg')!.getBoundingClientRect();
       const label = link.lastElementChild!.getBoundingClientRect();

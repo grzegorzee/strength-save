@@ -73,9 +73,12 @@ const findTarget = (selector: string): HTMLElement | null => {
   }) ?? all[0] ?? null;
 };
 
+// Cel bez zaokrągleń (zakładka „Historia" w rzędzie Postępów) też dostaje miękkie
+// wycięcie: podświetlenie nigdy nie ma ostrych rogów.
+const MIN_TARGET_RADIUS = 4;
 const radiusOf = (el: HTMLElement): number => {
   const value = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius);
-  return Number.isFinite(value) ? value : 12;
+  return Number.isFinite(value) ? Math.max(value, MIN_TARGET_RADIUS) : 12;
 };
 
 /** Prostokąt i promień celu: unia elementów wewnątrz (inputy serii) albo sam cel. */

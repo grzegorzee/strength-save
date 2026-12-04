@@ -185,7 +185,8 @@ test.describe('mobile font-scale proxy', () => {
         const navigation = page.getByRole('navigation', {
           name: coverage.locale === 'pl' ? 'Nawigacja mobilna' : 'Mobile navigation',
         });
-        const navigationLabels = navigation.locator('a > span:last-child');
+        // 2026-12-04: środkowa pozycja to przycisk „Trening", jego podpis też musi się mieścić.
+        const navigationLabels = navigation.locator('a > span:last-child, button > span:last-child');
         await expect(navigation).toBeVisible();
         await expectTextNotClipped(firstSettingsLabel);
         await expectTextNotClipped(navigationLabels);

@@ -31,6 +31,7 @@ import { ExerciseProgressionDialog } from '@/components/ExerciseProgressionDialo
 import { isBodyweightExercise } from '@/lib/exercise-utils';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { useTranslation } from '@/contexts/LanguageContext';
+import { ProgressHeader } from '@/components/ProgressHeader';
 
 const AnalyticsEmbedded = lazyWithRetry(() => import('@/pages/Analytics'), 'lazy-retry:analytics-embedded');
 import { useUnit } from '@/contexts/UnitContext';
@@ -74,69 +75,6 @@ const medalLabelKey: Record<'gold' | 'silver' | 'bronze', TranslationKey> = {
   gold: 'achievements.seasons.gold',
   silver: 'achievements.seasons.silver',
   bronze: 'achievements.seasons.bronze',
-};
-
-// X72: jeden spokojny poziom Postępów. Cztery pełne etykiety mieszczą się także
-// na 320 px; brak pigułek, menu i truncate usuwa konflikt hierarchii z dolnym navem.
-const ProgressHeader = ({ view }: { view: 'records' | 'analytics' }) => {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const analyticsTab = searchParams.get('tab');
-  const recordsSection = searchParams.get('section');
-  const activeTab = view === 'records'
-    ? recordsSection === 'badges' ? 'badges' : 'records'
-    : analyticsTab === 'charts' || analyticsTab === 'strava' ? 'charts' : 'summary';
-  const tabClass = (selected: boolean) => selected
-    ? 'min-h-11 whitespace-nowrap border-b-2 border-primary px-1 py-2 text-[11px] font-bold uppercase tracking-[0.04em] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-    : 'min-h-11 whitespace-nowrap border-b-2 border-transparent px-1 py-2 text-[11px] font-bold uppercase tracking-[0.04em] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
-
-  return (
-    <div className="border-b border-border/70">
-        <div className="grid min-w-0 grid-cols-4" role="tablist" aria-label={t('progress.title')}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'summary'}
-            data-testid="progress-view-summary"
-            onClick={() => navigate('/achievements?view=analytics', { replace: true })}
-            className={tabClass(activeTab === 'summary')}
-          >
-            {t('progress.viewSummary')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'charts'}
-            data-testid="progress-view-charts"
-            onClick={() => navigate('/achievements?view=analytics&tab=charts', { replace: true })}
-            className={tabClass(activeTab === 'charts')}
-          >
-            {t('progress.viewCharts')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'records'}
-            data-testid="progress-view-records"
-            onClick={() => navigate('/achievements?view=records', { replace: true })}
-            className={tabClass(activeTab === 'records')}
-          >
-            {t('progress.viewRecords')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'badges'}
-            data-testid="progress-view-badges"
-            onClick={() => navigate('/achievements?view=records&section=badges', { replace: true })}
-            className={tabClass(activeTab === 'badges')}
-          >
-            {t('progress.tile.badges')}
-          </button>
-        </div>
-    </div>
-  );
 };
 
 // X28 WP-D: sekcje poziomu 2 (?section=records|badges); ?view=analytics ma

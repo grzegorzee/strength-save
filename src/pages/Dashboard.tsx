@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfettiBurst } from '@/components/ConfettiBurst';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Flame, Sun, Moon, CheckCircle, Play, X, RefreshCw, Loader2, Zap, HeartPulse, Leaf } from 'lucide-react';
@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useTrainingPlan } from '@/hooks/useTrainingPlan';
 import { useToday } from '@/hooks/useToday';
+import { resolveWorkoutStartTarget } from '@/lib/workout-start-target';
 import { useToast } from '@/hooks/use-toast';
 import { endPlan, repeatPlanSource, runCycleAutoRepair, shouldAutoEndPlan, startCycleWithPlan } from '@/lib/cycle-actions';
 import { buildPlanEventEmitter } from '@/lib/user-events';
@@ -771,6 +772,43 @@ const Dashboard = () => {
       }
       : null;
   }, [todayTraining, localDraft, todayPlanDraft]);
+
+  // Środkowy przycisk „Trening" w dolnym menu (decyzja właściciela 2026-12-04)
+  // wchodzi tu z prośbą `startWorkout`: ekran robi to samo, co jego główny
+  // przycisk (trwający trening, dzisiejsza albo najbliższa sesja). Szkice czytamy
+  // świeżo, bo stan ekranu mógł się jeszcze nie załadować. Prośba jest jednorazowa:
+  // wpis historii zostaje zamieniony, więc „Wstecz" z treningu jej nie powtarza.
+  const location = useLocation();
+  const startWorkoutIntent = (location.state as { startWorkout?: unknown } | null)?.startWorkout === true;
+  const handledStartIntent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!startWorkoutIntent || !uid || !isLoaded || !planIsLoaded) return undefined;
+    if (handledStartIntent.current === location.key) return undefined;
+    let cancelled = false;
+    const readDrafts = async () => Promise.all([
+      workoutDraftDb.loadActiveDraft(uid),
+      todayTraining.type === 'training'
+        ? workoutDraftDb.loadDraftForDay(uid, todayTraining.dayId, todayTraining.dateStr)
+        : Promise.resolve(null),
+    ]);
+    void readDrafts().catch(() => [null, null] as const).then(([activeDraft, planDraft]) => {
+      if (cancelled) return;
+      handledStartIntent.current = location.key;
+      const target = resolveWorkoutStartTarget({
+        today: todayTraining,
+        todayISO,
+        now: Date.now(),
+        activeDraft,
+        todayPlanDraft: planDraft,
+        comebackPending: !!comeback,
+      });
+      navigate(target ?? { pathname: location.pathname, search: location.search }, { replace: true, state: null });
+      // Nie ma czego otworzyć (urlop, powrót po przerwie, brak planu): karta dnia
+      // na górze ekranu mówi dlaczego, więc tap przynajmniej do niej wraca.
+      if (!target) window.scrollTo({ top: 0 });
+    });
+    return () => { cancelled = true; };
+  }, [startWorkoutIntent, uid, isLoaded, planIsLoaded, location.key, location.pathname, location.search, todayTraining, todayISO, comeback, navigate]);
 
   // Apple Watch: podgląd dzisiejszego planu na zegarku zanim sesja wystartuje.
   useWatchPlanPreview({

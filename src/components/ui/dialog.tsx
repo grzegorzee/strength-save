@@ -25,6 +25,7 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     data-app-overlay
     data-radix-overlay
+    data-modal-layer
     className={cn(
       "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
@@ -63,6 +64,7 @@ const DialogContent = React.forwardRef<
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      data-modal-layer
       className={cn(
         // Z159: centrowanie względem WIDOCZNEGO viewportu — klawiatura iOS nie zmienia
         // 100dvh, więc odejmujemy --keyboard-inset (ustawiany w keyboard-inset.ts).

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { MAIN_DESTINATIONS, type MainDestinationId } from '@/lib/main-navigation';
+import { MOBILE_TABS, activeMobileTab, type MobileTabId } from '@/lib/main-navigation';
 import {
-  activeDestinationId,
   getNativeTabBar,
   hslTokenToRgb,
-  isNavOccluded,
+  navCover,
   NATIVE_TAB_ICONS,
   nativeTabBarSupport,
 } from '@/lib/native-tab-bar';
@@ -12,9 +11,9 @@ import {
 interface UseNativeTabBarOptions {
   /** Menu z WebView: zostaje w DOM jako rezerwa i jako wzorzec „czy coś je zasłania". */
   navRef: RefObject<HTMLElement | null>;
-  items: ReadonlyArray<{ id: MainDestinationId; title: string }>;
+  items: ReadonlyArray<{ id: MobileTabId; title: string }>;
   pathname: string;
-  onSelect: (id: MainDestinationId) => void;
+  onSelect: (id: MobileTabId) => void;
   /** `false`, gdy ekran nie rysuje menu wcale (wtedy pasek natywny też znika). */
   enabled?: boolean;
 }
@@ -45,31 +44,39 @@ const writeHint = (present: boolean): void => {
 
 const readLook = () => {
   const root = document.documentElement;
+  const style = getComputedStyle(root);
   return {
     dark: !root.classList.contains('light'),
-    tint: hslTokenToRgb(getComputedStyle(root).getPropertyValue('--primary')),
+    tint: hslTokenToRgb(style.getPropertyValue('--primary')),
+    onTint: hslTokenToRgb(style.getPropertyValue('--primary-foreground')),
   };
 };
 
-const isDestinationId = (id: string): id is MainDestinationId =>
-  MAIN_DESTINATIONS.some((destination) => destination.id === id);
+const isTabId = (id: string): id is MobileTabId => MOBILE_TABS.some((tab) => tab.id === id);
+const isActionTab = (id: MobileTabId): boolean => MOBILE_TABS.some((tab) => tab.id === id && tab.path === null);
 
 /**
- * Natywne dolne menu iOS 26 (Liquid Glass). Zwraca `true`, gdy na ekranie jest
- * pasek natywny (albo za chwilę będzie, patrz podpowiedź startu); wtedy menu
- * z WebView ma być niewidoczne. W każdej innej chwili (brak wsparcia, błąd,
- * arkusz albo przewodnik nad menu) zwraca `false` i użytkownik widzi menu
- * z WebView dokładnie jak dotąd.
+ * Natywne dolne menu iOS 26 (Liquid Glass). Zwraca `true`, gdy menu z WebView
+ * ma być niewidoczne: na ekranie jest pasek natywny (albo za chwilę będzie,
+ * patrz podpowiedź startu) albo pasek natywny schował się pod oknem dialogowym
+ * lub ekranem ładowania trasy. W każdej innej chwili (brak wsparcia, błąd,
+ * przewodnik albo inna nakładka nad menu) zwraca `false` i użytkownik widzi
+ * menu z WebView dokładnie jak dotąd.
  */
 export const useNativeTabBar = ({ navRef, items, pathname, onSelect, enabled = true }: UseNativeTabBarOptions): boolean => {
   const [supported, setSupported] = useState(false);
   const [configured, setConfigured] = useState(false);
   const [shown, setShown] = useState(false);
+  // Pasek natywny znika, ale menu z WebView nie wraca: nad menu jest okno
+  // dialogowe albo ekran ładowania trasy schował menu razem z układem strony.
+  // Menu z WebView ma inny kształt (wyższa tafla, większe koło „Trening") i przy
+  // powrocie migało przez klatkę przed paskiem natywnym.
+  const [fallbackHidden, setFallbackHidden] = useState(false);
   // Start z podpowiedzią: menu z WebView czeka w ukryciu, aż pasek natywny się
   // rozstrzygnie. Każda droga, na której pasek nie przychodzi, kończy czekanie.
   const [pending, setPending] = useState(readHint);
 
-  const selectedId = activeDestinationId(pathname);
+  const selectedId = activeMobileTab(pathname);
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
   const onSelectRef = useRef(onSelect);
@@ -78,8 +85,13 @@ export const useNativeTabBar = ({ navRef, items, pathname, onSelect, enabled = t
   const resetRef = useRef<(() => void) | null>(null);
 
   const itemsKey = JSON.stringify(items.map((item) => [item.id, item.title]));
+  const nativeItems = useMemo(() => items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    icon: NATIVE_TAB_ICONS[item.id],
+    ...(isActionTab(item.id) ? { prominent: true } : {}),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- treść listy, nie jej tożsamość
-  const nativeItems = useMemo(() => items.map((item) => ({ id: item.id, title: item.title, icon: NATIVE_TAB_ICONS[item.id] })), [itemsKey]);
+  })), [itemsKey]);
 
   useEffect(() => {
     let alive = true;
@@ -140,7 +152,11 @@ export const useNativeTabBar = ({ navRef, items, pathname, onSelect, enabled = t
       else handles.push(created);
     };
     getNativeTabBar().addListener('select', (event) => {
-      if (isDestinationId(event.id)) onSelectRef.current(event.id);
+      if (!isTabId(event.id)) return;
+      onSelectRef.current(event.id);
+      // Przycisk akcji nie jest zakładką: zaznaczenie zostaje przy bieżącym ekranie
+      // (gdy akcja zmieni trasę, zaznaczenie pójdzie za nią jak zwykle).
+      if (isActionTab(event.id)) getNativeTabBar().setSelected({ id: selectedRef.current }).catch(ignore);
     }).then(keep).catch(ignore);
     // Natywna strona chowa pasek, gdy WebView zaczyna ładować nową stronę. Jeśli
     // ta strona jednak została (pobieranie pliku, anulowane przejście), pasek wraca.
@@ -161,7 +177,9 @@ export const useNativeTabBar = ({ navRef, items, pathname, onSelect, enabled = t
     let frame = 0;
     const apply = () => {
       frame = 0;
-      const next = !isNavOccluded(nav);
+      const cover = navCover(nav);
+      const next = cover === 'none';
+      setFallbackHidden(cover === 'modal' || cover === 'gone');
       if (next === visible) return;
       // Pierwsze pokazanie bez animacji: menu z WebView znika w tej samej chwili.
       const first = visible === null;
@@ -197,6 +215,7 @@ export const useNativeTabBar = ({ navRef, items, pathname, onSelect, enabled = t
       document.removeEventListener('transitionrun', schedule, true);
       window.removeEventListener('resize', schedule);
       setShown(false);
+      setFallbackHidden(false);
       getNativeTabBar().setVisible({ visible: false, animated: false }).catch(ignore);
     };
   }, [configured, enabled, navRef]);
@@ -206,5 +225,5 @@ export const useNativeTabBar = ({ navRef, items, pathname, onSelect, enabled = t
     recheckRef.current?.();
   }, [pathname]);
 
-  return enabled && (shown || pending);
+  return enabled && (shown || pending || fallbackHidden);
 };

@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, Calendar, Trophy, Library, History, ScrollText, ChevronLeft, ChevronRight, LogOut, Settings, Shield, User, Ruler } from 'lucide-react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Home, Calendar, Trophy, Library, History, ScrollText, ChevronLeft, ChevronRight, Dumbbell, LogOut, Settings, Shield, User, Ruler } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import {
@@ -10,10 +10,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
+import { cn, formatLocalDate } from '@/lib/utils';
 import {
   MAIN_DESTINATIONS,
+  MOBILE_TABS,
+  activeMobileTab,
   type MainDestinationId,
+  type MobileTabId,
 } from '@/lib/main-navigation';
 import { maskEmail, readEmailVisible } from '@/lib/mask-email';
 import { useCurrentUser } from '@/contexts/UserContext';
@@ -21,6 +24,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useTranslation } from '@/contexts/LanguageContext';
 import { addAppStateListener } from '@/lib/app-lifecycle';
 import { useNativeTabBar } from '@/hooks/useNativeTabBar';
+import { workoutDraftDb } from '@/lib/workout-draft-db';
+import { isOnOngoingWorkout } from '@/lib/workout-start-target';
 import appIcon from '@/assets/app-icon.png';
 
 interface AppNavigationProps {
@@ -39,6 +44,22 @@ const mainNavItems = MAIN_DESTINATIONS.map((item) => ({
   id: item.id,
   to: item.path,
   icon: MAIN_DESTINATION_ICONS[item.id],
+  labelKey: item.labelKey,
+}));
+
+// Dolne menu telefonu: cztery zakładki i przycisk „Trening” pośrodku (`to: null`).
+const MOBILE_TAB_ICONS = {
+  today: Home,
+  plan: Calendar,
+  workout: Dumbbell,
+  progress: Trophy,
+  profile: User,
+} satisfies Record<MobileTabId, typeof Home>;
+
+const mobileTabs = MOBILE_TABS.map((item) => ({
+  id: item.id,
+  to: item.path,
+  icon: MOBILE_TAB_ICONS[item.id],
   labelKey: item.labelKey,
 }));
 
@@ -61,7 +82,7 @@ const STORAGE_KEY = 'sidebar-collapsed';
 
 export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => {
   const navigate = useNavigate();
-  const { profile, avatarSrc, isAdmin } = useCurrentUser();
+  const { uid, profile, avatarSrc, isAdmin } = useCurrentUser();
   const { logout } = useAuth();
   const { t } = useTranslation();
 
@@ -86,6 +107,8 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
   // później pęka. Pasek publikuje swoją realną wysokość (wraz z odsunięciem
   // od dołu i 8 px przerwy) jako --mobile-nav-clearance.
   const mobileNavRef = useRef<HTMLElement | null>(null);
+  // Koło przycisku „Trening” wystaje nad taflę; rezerwa pod sticky CTA liczy też ten kawałek.
+  const workoutKnobRef = useRef<HTMLSpanElement | null>(null);
   useLayoutEffect(() => {
     const nav = mobileNavRef.current;
     const root = document.documentElement;
@@ -106,7 +129,9 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
       // innerHeight - rect.top miesza je po pan/resize visualViewport w WKWebView.
       // Klawiaturę obsługuje istniejący flow; nie dodajemy jej wysokości drugi raz.
       const bottom = Number.parseFloat(window.getComputedStyle(nav).bottom);
-      const clearance = Math.ceil(rect.height + (Number.isFinite(bottom) ? Math.max(0, bottom) : 0) + 8);
+      const knob = workoutKnobRef.current?.getBoundingClientRect();
+      const overhang = knob && knob.height > 0 ? Math.max(0, rect.top - knob.top) : 0;
+      const clearance = Math.ceil(rect.height + overhang + (Number.isFinite(bottom) ? Math.max(0, bottom) : 0) + 8);
       root.style.setProperty('--mobile-nav-clearance', `${clearance}px`);
     };
     update();
@@ -137,15 +162,40 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
   // iOS 26+: pasek rysuje system (prawdziwy Liquid Glass), a to menu zostaje pod
   // spodem jako rezerwa i wraca, gdy tylko pasek natywny musi zniknąć.
   const location = useLocation();
-  const nativeTabItems = useMemo(() => mainNavItems.map((item) => ({ id: item.id, title: t(item.labelKey) })), [t]);
+  // Prośba o start treningu przechodzi przez „/": dopóki „Dzisiaj" ją rozstrzyga,
+  // menu pokazuje poprzedni ekran. Inaczej zaznaczenie przejeżdżało przez cały
+  // pasek do „Dzisiaj", zanim trening się otworzył (zgłoszenie właściciela 2026-12-04).
+  const startPending = (location.state as { startWorkout?: unknown } | null)?.startWorkout === true;
+  const settledPathRef = useRef(location.pathname);
+  if (!startPending) settledPathRef.current = location.pathname;
+  const navPathname = settledPathRef.current;
+  const activeTab = activeMobileTab(navPathname);
+  // Środkowy przycisk nie liczy celu sam: prosi ekran „Dzisiaj” o to samo, co robi
+  // jego główny przycisk (trwający trening, dzisiejsza albo najbliższa sesja).
+  const startWorkout = () => {
+    const openFromToday = () => navigate('/', { state: { startWorkout: true } });
+    if (!uid || !location.pathname.startsWith('/workout/')) {
+      openFromToday();
+      return;
+    }
+    // Na ekranie treningu najpierw sprawdzamy, czy to nie jest właśnie trwająca
+    // sesja: wtedy tap niczego nie przeładowuje.
+    const { pathname, search } = location;
+    workoutDraftDb.loadActiveDraft(uid).catch(() => null).then((draft) => {
+      if (!isOnOngoingWorkout({ draft, pathname, search, todayISO: formatLocalDate(new Date()) })) openFromToday();
+    });
+  };
+  const nativeTabItems = useMemo(() => mobileTabs.map((item) => ({ id: item.id, title: t(item.labelKey) })), [t]);
   const nativeTabBarShown = useNativeTabBar({
     navRef: mobileNavRef,
     items: nativeTabItems,
-    pathname: location.pathname,
+    pathname: navPathname,
     enabled: !hideMobileNav,
     onSelect: (id) => {
-      const target = mainNavItems.find((item) => item.id === id);
-      if (target) navigate(target.to);
+      const target = mobileTabs.find((item) => item.id === id);
+      if (!target) return;
+      if (target.to === null) startWorkout();
+      else navigate(target.to);
     },
   });
 
@@ -328,32 +378,53 @@ export const AppNavigation = ({ hideMobileNav = false }: AppNavigationProps) => 
               oba wymagania: kolumny są równe, a rośnie tylko ta, której słowo się
               nie mieści (wąski ekran, powiększony tekst systemowy). */}
           {/* Przewodnik nowego konta: rozdział zakładek podświetla każdą (data-tour). */}
-          {mainNavItems.map((item) => (
-            <NavLink
-              key={`mobile-${item.to}`}
-              to={item.to}
+          {mobileTabs.map((item) => item.to === null ? (
+            // 2026-12-04 (decyzja właściciela, makieta „środkowy przycisk Trening”):
+            // przycisk akcji w miejscu dawnej zakładki Historia. Koło wystaje nad
+            // taflę; -mt trzyma wysokość wiersza, więc etykiety stoją w jednej linii.
+            <button
+              key="mobile-workout"
+              type="button"
+              onClick={startWorkout}
+              aria-label={t('nav.workoutAria')}
               className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              data-testid="nav-workout"
+              data-tour="nav-workout"
+              tabIndex={nativeTabBarShown ? -1 : undefined}
+            >
+              <span
+                ref={workoutKnobRef}
+                className="kinetic-primary-button -mt-[22px] flex h-[58px] w-[58px] items-center justify-center rounded-full shadow-[0_10px_26px_hsl(var(--primary)/0.3),0_0_0_6px_hsl(var(--background))]"
+              >
+                <item.icon className="h-6 w-6" />
+              </span>
+              <span className="mobile-nav-label max-w-full break-words text-center text-[11px] font-bold uppercase leading-tight tracking-wide text-foreground">
+                {t(item.labelKey)}
+              </span>
+            </button>
+          ) : (
+            <Link
+              key={`mobile-${item.to}`}
+              className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              to={item.to}
+              aria-current={activeTab === item.id ? 'page' : undefined}
               data-tour={`nav-${item.id}`}
               tabIndex={nativeTabBarShown ? -1 : undefined}
             >
-              {({ isActive }) => (
-                <>
-                  {/* Pigułka stałej szerokości tylko pod ikoną — każda pozycja podświetla się tak samo. */}
-                  <span className={cn(
-                    "flex h-9 w-full max-w-14 items-center justify-center rounded-full transition-colors",
-                    isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-                  )}>
-                    <item.icon className="h-5 w-5" />
-                  </span>
-                  <span className={cn(
-                    "mobile-nav-label max-w-full break-words text-center text-[11px] font-bold uppercase leading-tight tracking-wide transition-colors",
-                    isActive ? "text-foreground" : "text-muted-foreground"
-                  )}>
-                    {t(item.labelKey)}
-                  </span>
-                </>
-              )}
-            </NavLink>
+              {/* Pigułka stałej szerokości tylko pod ikoną — każda pozycja podświetla się tak samo. */}
+              <span className={cn(
+                "flex h-9 w-full max-w-14 items-center justify-center rounded-full transition-colors",
+                activeTab === item.id ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              )}>
+                <item.icon className="h-5 w-5" />
+              </span>
+              <span className={cn(
+                "mobile-nav-label max-w-full break-words text-center text-[11px] font-bold uppercase leading-tight tracking-wide transition-colors",
+                activeTab === item.id ? "text-foreground" : "text-muted-foreground"
+              )}>
+                {t(item.labelKey)}
+              </span>
+            </Link>
           ))}
         </nav>
       )}

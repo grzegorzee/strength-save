@@ -37,7 +37,7 @@ test.describe('Navigation', () => {
     expect(joinedLabels).not.toContain('AI Coach');
   });
 
-  test('mobile has five root links and keeps sidebar-only links out of keyboard focus', async ({ page }) => {
+  test('mobile has four root links plus the workout button and keeps sidebar-only links out of keyboard focus', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');
@@ -47,7 +47,9 @@ test.describe('Navigation', () => {
     // 'Nawigacja główna' renderuje się wyłącznie na desktopie (md+).
     await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toHaveCount(0);
     const mobileNavLinks = page.getByRole('navigation', { name: 'Nawigacja mobilna' }).getByRole('link');
-    await expect(mobileNavLinks).toHaveCount(5);
+    // 2026-12-04: środek paska to przycisk „Trening" (akcja, nie link).
+    await expect(mobileNavLinks).toHaveCount(4);
+    await expect(page.getByRole('navigation', { name: 'Nawigacja mobilna' }).getByTestId('nav-workout')).toBeVisible();
     await expect(mobileNavLinks.filter({ hasText: 'Profil' })).toHaveAttribute('href', '#/profile');
 
     for (let i = 0; i < 8; i += 1) {

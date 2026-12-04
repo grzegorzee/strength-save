@@ -36,11 +36,17 @@ describe('kontrakt blokujących overlayów', () => {
     expect(document.querySelectorAll('[data-app-overlay]')).toHaveLength(1);
     expect(screen.getByTestId('contract-dialog')).toHaveClass('z-[51]');
     expect(document.querySelector('[data-radix-overlay]')).toHaveClass('z-50');
+    // Natywne menu iOS rozpoznaje okno po tym znaczniku na przyciemnieniu i treści
+    // (pod oknem menu z WebView nie wraca, patrz navCover).
+    expect(screen.getByTestId('contract-dialog')).toHaveAttribute('data-modal-layer');
+    expect(document.querySelector('[data-radix-overlay]')).toHaveAttribute('data-modal-layer');
 
     fireEvent.click(screen.getByRole('button', { name: 'sheet' }));
     await waitFor(() => expect(screen.queryByTestId('contract-dialog')).toBeNull());
     expect(document.querySelectorAll('[data-app-overlay]')).toHaveLength(1);
     expect(screen.getByTestId('contract-sheet')).toBeTruthy();
+    expect(screen.getByTestId('contract-sheet')).toHaveAttribute('data-modal-layer');
+    expect(document.querySelector('[data-radix-overlay]')).toHaveAttribute('data-modal-layer');
     expect(screen.getByRole('button', { name: /Zamknij|Close dialog/ })).toBeTruthy();
   });
 
@@ -80,7 +86,9 @@ describe('kontrakt blokujących overlayów', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Usuń' })).toBeTruthy());
     expect(screen.getByTestId('parent-dialog')).toBeTruthy();
     expect(screen.getByRole('alertdialog')).toHaveClass('z-[53]');
+    expect(screen.getByRole('alertdialog')).toHaveAttribute('data-modal-layer');
     expect(document.querySelectorAll('[data-radix-overlay]')[1]).toHaveClass('z-[52]');
+    expect(document.querySelectorAll('[data-radix-overlay]')[1]).toHaveAttribute('data-modal-layer');
     fireEvent.click(screen.getByRole('button', { name: 'Usuń' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('parent-dialog')).toBeTruthy();

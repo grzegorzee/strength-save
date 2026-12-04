@@ -161,11 +161,16 @@ export const PRACTICE_TOUR_STEPS: readonly AppTourStep[] = [
   },
 ];
 
-/** Przegląd zakładek: tap w podświetloną zakładkę przenosi dalej. */
+/**
+ * Przegląd zakładek: tap w podświetloną zakładkę przenosi dalej. Od 2026-12-04
+ * Historia jest widokiem Postępów (środkowy przycisk „Trening" zajął jej miejsce
+ * w dolnym menu), więc jej krok idzie PO Postępach i wskazuje zakładkę „Historia"
+ * w rzędzie zakładek Postępów.
+ */
 export const TABS_TOUR_STEPS: readonly AppTourStep[] = [
   { id: 'tab-plan', target: '[data-tour="nav-plan"]', textKey: 'tour.tabs.plan', action: 'tap', chunk: 'tabs' },
-  { id: 'tab-history', target: '[data-tour="nav-history"]', textKey: 'tour.tabs.history', action: 'tap', chunk: 'tabs' },
   { id: 'tab-progress', target: '[data-tour="nav-progress"]', textKey: 'tour.tabs.progress', action: 'tap', chunk: 'tabs' },
+  { id: 'tab-history', target: '[data-tour="progress-history"]', textKey: 'tour.tabs.history', action: 'tap', chunk: 'tabs' },
   { id: 'tab-profile', target: '[data-tour="nav-profile"]', textKey: 'tour.tabs.profile', action: 'tap', chunk: 'tabs' },
   { id: 'tabs-done', target: '', titleKey: 'tour.tabs.doneTitle', textKey: 'tour.tabs.done' },
 ];
@@ -189,9 +194,13 @@ export const readLocalAppTour = (uid: string): LocalAppTourState | null => {
     const replay = parsed.replay === true ? { replay: true } : {};
     if (LEGACY_STAGES.has(parsed.stage as string)) return { stage: 'dashboard', ...replay };
     if (!STAGES.includes(parsed.stage as AppTourStage)) return null;
+    // Krok Historii ma cel tylko na ekranie Postępów. Wznowienie (także stan
+    // zapisany przed 2026-12-04, gdy Historia była zakładką menu) zaczyna od
+    // Postępów, żeby cel na pewno był na ekranie.
+    const step = parsed.step === 'tab-history' ? 'tab-progress' : parsed.step;
     return {
       stage: parsed.stage as AppTourStage,
-      ...(typeof parsed.step === 'string' && STEP_IDS.has(parsed.step) ? { step: parsed.step as AppTourStepId } : {}),
+      ...(typeof step === 'string' && STEP_IDS.has(step) ? { step: step as AppTourStepId } : {}),
       ...(parsed.outcome === 'done' || parsed.outcome === 'skipped' ? { outcome: parsed.outcome } : {}),
       ...(parsed.pendingSync === true ? { pendingSync: true } : {}),
       ...replay,

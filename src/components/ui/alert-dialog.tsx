@@ -25,6 +25,7 @@ const AlertDialogOverlay = React.forwardRef<
   <AlertDialogPrimitive.Overlay
     data-app-overlay
     data-radix-overlay
+    data-modal-layer
     className={cn(
       "fixed inset-0 z-[52] bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
@@ -51,6 +52,7 @@ const AlertDialogContent = React.forwardRef<
     <AlertDialogOverlay />
     <AlertDialogPrimitive.Content
       ref={ref}
+      data-modal-layer
       className={cn(
         // Z159: centrowanie względem WIDOCZNEGO viewportu (patrz dialog.tsx / keyboard-inset.ts).
         // Parytet z DialogContent: BEZ transition-[top]. Gdy iOS chowa klawiaturę,

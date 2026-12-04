@@ -4,10 +4,10 @@
 import { useRef } from 'react';
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MainDestinationId } from '@/lib/main-navigation';
+import type { MobileTabId } from '@/lib/main-navigation';
 
 const remove = vi.fn();
-type ConfigureOptions = { items: Array<{ id: string; title: string; icon: string }>; selectedId: string | null; dark: boolean };
+type ConfigureOptions = { items: Array<{ id: string; title: string; icon: string; prominent?: boolean }>; selectedId: string | null; dark: boolean };
 const api = {
   isSupported: vi.fn(),
   configure: vi.fn<(options: ConfigureOptions) => Promise<{ height: number; bottomOffset: number }>>(
@@ -19,7 +19,7 @@ const api = {
     () => Promise.resolve({ remove }),
   ),
 };
-const state = { supported: true, occluded: false };
+const state = { supported: true, cover: 'none' as 'none' | 'modal' | 'gone' | 'other' };
 
 vi.mock('@/lib/native-tab-bar', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/native-tab-bar')>();
@@ -27,23 +27,23 @@ vi.mock('@/lib/native-tab-bar', async (importOriginal) => {
     ...actual,
     getNativeTabBar: () => api,
     nativeTabBarSupport: () => Promise.resolve(state.supported),
-    isNavOccluded: () => state.occluded,
+    navCover: () => state.cover,
   };
 });
 
 import { useNativeTabBar } from '@/hooks/useNativeTabBar';
 
-const ITEMS: Array<{ id: MainDestinationId; title: string }> = [
+const ITEMS: Array<{ id: MobileTabId; title: string }> = [
   { id: 'today', title: 'Dzisiaj' },
   { id: 'plan', title: 'Plan' },
-  { id: 'history', title: 'Historia' },
+  { id: 'workout', title: 'Trening' },
   { id: 'progress', title: 'Postępy' },
   { id: 'profile', title: 'Profil' },
 ];
 
 const Harness = ({ pathname, onSelect = () => undefined, items = ITEMS, enabled }: {
   pathname: string;
-  onSelect?: (id: MainDestinationId) => void;
+  onSelect?: (id: MobileTabId) => void;
   items?: typeof ITEMS;
   enabled?: boolean;
 }) => {
@@ -57,9 +57,10 @@ const lastVisible = () => api.setVisible.mock.calls.at(-1)?.[0];
 beforeEach(() => {
   vi.clearAllMocks();
   state.supported = true;
-  state.occluded = false;
+  state.cover = 'none';
   document.documentElement.className = 'dark';
   document.documentElement.style.setProperty('--primary', '120 100% 50%');
+  document.documentElement.style.setProperty('--primary-foreground', '0 0% 0%');
   localStorage.clear();
 });
 
@@ -73,20 +74,22 @@ describe('useNativeTabBar', () => {
     expect(getByTestId('nav').dataset.shown).toBe('false');
   });
 
-  it('wsparcie: konfiguruje pięć zakładek z ikonami, zaznaczeniem i kolorem motywu, potem pokazuje pasek', async () => {
+  it('wsparcie: konfiguruje cztery zakładki i przycisk „Trening" z ikonami, zaznaczeniem i kolorem motywu, potem pokazuje pasek', async () => {
     const { getByTestId } = render(<Harness pathname="/plan/edit" />);
     await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('true'));
     expect(api.configure).toHaveBeenCalledWith({
       items: [
         { id: 'today', title: 'Dzisiaj', icon: 'TabToday' },
         { id: 'plan', title: 'Plan', icon: 'TabPlan' },
-        { id: 'history', title: 'Historia', icon: 'TabHistory' },
+        { id: 'workout', title: 'Trening', icon: 'TabWorkout', prominent: true },
         { id: 'progress', title: 'Postępy', icon: 'TabProgress' },
         { id: 'profile', title: 'Profil', icon: 'TabProfile' },
       ],
       selectedId: 'plan',
       dark: true,
       tint: { r: 0, g: 255, b: 0 },
+      // Kolor ikony na przycisku „Trening": ten sam, co tekst na przyciskach motywu.
+      onTint: { r: 0, g: 0, b: 0 },
     });
     // Pierwsze pokazanie bez animacji: menu z WebView znika w tej samej chwili.
     expect(lastVisible()).toEqual({ visible: true, animated: false });
@@ -95,8 +98,9 @@ describe('useNativeTabBar', () => {
   it('zmiana trasy przenosi zaznaczenie; trasa spoza zakładek je zdejmuje', async () => {
     const { getByTestId, rerender } = render(<Harness pathname="/" />);
     await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('true'));
+    // Historia jest widokiem Postępów, więc zaznacza Postępy.
     rerender(<Harness pathname="/history" />);
-    await waitFor(() => expect(api.setSelected).toHaveBeenLastCalledWith({ id: 'history' }));
+    await waitFor(() => expect(api.setSelected).toHaveBeenLastCalledWith({ id: 'progress' }));
     rerender(<Harness pathname="/workout/day-1" />);
     await waitFor(() => expect(api.setSelected).toHaveBeenLastCalledWith({ id: null }));
   });
@@ -113,20 +117,86 @@ describe('useNativeTabBar', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('coś zasłania menu (arkusz, przewodnik): pasek natywny znika, a po odsłonięciu wraca', async () => {
+  it('przycisk „Trening" uruchamia akcję, a zaznaczenie zostaje przy bieżącym ekranie', async () => {
+    const onSelect = vi.fn();
+    const { getByTestId } = render(<Harness pathname="/plan" onSelect={onSelect} />);
+    await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('true'));
+    const listener = api.addListener.mock.calls.find(([event]) => event === 'select')![1];
+    api.setSelected.mockClear();
+    act(() => listener({ id: 'workout' }));
+    expect(onSelect).toHaveBeenCalledWith('workout');
+    expect(api.setSelected).toHaveBeenLastCalledWith({ id: 'plan' });
+    // Zwykła zakładka nie cofa zaznaczenia: pójdzie za zmianą trasy.
+    api.setSelected.mockClear();
+    act(() => listener({ id: 'profile' }));
+    expect(api.setSelected).not.toHaveBeenCalled();
+  });
+
+  it('coś zasłania menu (przewodnik, nakładka): pasek natywny znika, a po odsłonięciu wraca', async () => {
     const { getByTestId } = render(<Harness pathname="/" />);
     await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('true'));
 
-    state.occluded = true;
+    state.cover = 'other';
     const sheet = document.createElement('div');
     act(() => { document.body.appendChild(sheet); });
     await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('false'));
     expect(lastVisible()).toEqual({ visible: false, animated: true });
 
-    state.occluded = false;
+    state.cover = 'none';
     act(() => { sheet.remove(); });
     await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('true'));
     expect(lastVisible()).toEqual({ visible: true, animated: true });
+  });
+
+  // 2026-12-04: menu z WebView ma inny kształt niż pasek natywny (wyższa tafla,
+  // większe koło „Trening"). Pod oknem dialogowym nie wraca, bo przy zamykaniu
+  // okna migało przez klatkę przed paskiem natywnym.
+  it('okno dialogowe nad menu: pasek natywny znika, a menu z WebView zostaje niewidoczne', async () => {
+    const { getByTestId } = render(<Harness pathname="/" />);
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: true, animated: false }));
+
+    state.cover = 'modal';
+    const dialog = document.createElement('div');
+    act(() => { document.body.appendChild(dialog); });
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: false, animated: true }));
+    expect(getByTestId('nav').dataset.shown).toBe('true');
+
+    state.cover = 'none';
+    act(() => { dialog.remove(); });
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: true, animated: true }));
+    expect(getByTestId('nav').dataset.shown).toBe('true');
+  });
+
+  // Ekran ładowania trasy chowa cały układ strony razem z menu z WebView.
+  it('menu z WebView schowane razem z układem strony: po powrocie nie miga przed paskiem natywnym', async () => {
+    const { getByTestId } = render(<Harness pathname="/" />);
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: true, animated: false }));
+
+    state.cover = 'gone';
+    const loader = document.createElement('div');
+    act(() => { document.body.appendChild(loader); });
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: false, animated: true }));
+    expect(getByTestId('nav').dataset.shown).toBe('true');
+
+    state.cover = 'none';
+    act(() => { loader.remove(); });
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: true, animated: true }));
+    expect(getByTestId('nav').dataset.shown).toBe('true');
+  });
+
+  it('okno dialogowe zamienia się w inną nakładkę: menu z WebView wraca', async () => {
+    const { getByTestId } = render(<Harness pathname="/" />);
+    await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('true'));
+
+    state.cover = 'modal';
+    const layer = document.createElement('div');
+    act(() => { document.body.appendChild(layer); });
+    await waitFor(() => expect(lastVisible()).toEqual({ visible: false, animated: true }));
+
+    state.cover = 'other';
+    const other = document.createElement('div');
+    act(() => { document.body.appendChild(other); });
+    await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('false'));
   });
 
   it('zmiana motywu albo języka konfiguruje pasek od nowa', async () => {
@@ -221,7 +291,7 @@ describe('useNativeTabBar: start aplikacji bez mignięcia menu z WebView', () =>
 
   it('coś zasłania menu już na starcie: menu z WebView nie zostaje niewidoczne', async () => {
     localStorage.setItem(HINT, '1');
-    state.occluded = true;
+    state.cover = 'other';
     const { getByTestId } = render(<Harness pathname="/" />);
     await waitFor(() => expect(getByTestId('nav').dataset.shown).toBe('false'));
     expect(api.setVisible).not.toHaveBeenCalledWith(expect.objectContaining({ visible: true }));

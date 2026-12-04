@@ -42,6 +42,7 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Overlay
     data-app-overlay
     data-radix-overlay
+    data-modal-layer
     className={cn(
       "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
@@ -87,7 +88,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     return (
     <SheetPortal>
       <SheetOverlay className={nested ? "z-[52]" : undefined} />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), nested && "z-[53]", className)} {...props}>
+      <SheetPrimitive.Content ref={ref} data-modal-layer className={cn(sheetVariants({ side }), nested && "z-[53]", className)} {...props}>
         {children}
         {/* Z192: pole dotyku 44 px (HIG); rośnie POLE, nie glif. */}
         <SheetPrimitive.Close className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg opacity-70 ring-offset-background transition-opacity data-[state=open]:bg-secondary hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">

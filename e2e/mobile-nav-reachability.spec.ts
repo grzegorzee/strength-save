@@ -20,7 +20,7 @@ test.describe('Osiągalność tras mobile bez drawera (Z90)', () => {
     await blockFirebase(page);
   });
 
-  test('bottom nav: Dzisiaj, Plan, Historia, Postępy, Profil; Ćwiczenia z zarządzania planem', async ({ page }) => {
+  test('bottom nav: Dzisiaj, Plan, Trening, Postępy (z Historią), Profil; Ćwiczenia z zarządzania planem', async ({ page }) => {
     await navigateAndWait(page, '/');
     await expectPageRendered(page);
     const bottomNav = page.locator('nav[aria-label="Nawigacja mobilna"]');
@@ -28,10 +28,12 @@ test.describe('Osiągalność tras mobile bez drawera (Z90)', () => {
 
     await bottomNav.getByRole('link', { name: 'Plan' }).click();
     await expectHashRoute(page, '/plan');
-    await bottomNav.getByRole('link', { name: 'Historia' }).click();
-    await expectHashRoute(page, '/history');
     await bottomNav.getByRole('link', { name: 'Postępy' }).click();
     await expectHashRoute(page, '/achievements');
+    // 2026-12-04: Historia nie ma własnej zakładki paska, jest widokiem Postępów.
+    await page.getByTestId('progress-view-history').click();
+    await expectHashRoute(page, '/history');
+    await expect(bottomNav.getByRole('link', { name: 'Postępy' })).toHaveAttribute('aria-current', 'page');
     await bottomNav.getByRole('link', { name: 'Profil' }).click();
     await expectHashRoute(page, '/profile');
     await bottomNav.getByRole('link', { name: 'Dzisiaj' }).click();

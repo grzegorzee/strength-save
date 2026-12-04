@@ -5,26 +5,30 @@
 // musi zniknąć). Ten plik: rejestracja pluginu i czysta logika; sterowanie
 // siedzi w src/hooks/useNativeTabBar.ts.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { MAIN_DESTINATIONS, type MainDestinationId } from '@/lib/main-navigation';
+import type { MobileTabId } from '@/lib/main-navigation';
 
 export interface Rgb { r: number; g: number; b: number }
 
 export interface NativeTabBarItem {
-  id: MainDestinationId;
+  id: MobileTabId;
   title: string;
   /** Nazwa zasobu w Assets.xcassets. */
   icon: string;
+  /** Przycisk akcji („Trening”): ikona w kole w kolorze przewodnim, nigdy nie zostaje zaznaczony. */
+  prominent?: boolean;
 }
 
 export interface NativeTabBarApi {
-  isSupported(): Promise<{ supported: boolean }>;
+  isSupported(): Promise<{ supported: boolean; version?: number }>;
   configure(options: {
     items: NativeTabBarItem[];
-    selectedId: MainDestinationId | null;
+    selectedId: MobileTabId | null;
     dark: boolean;
     tint: Rgb | null;
+    /** Kolor ikony na przycisku akcji (tekst na kolorze przewodnim). */
+    onTint: Rgb | null;
   }): Promise<{ height: number; bottomOffset: number }>;
-  setSelected(options: { id: MainDestinationId | null }): Promise<void>;
+  setSelected(options: { id: MobileTabId | null }): Promise<void>;
   setVisible(options: { visible: boolean; animated: boolean }): Promise<void>;
   addListener(eventName: 'select', listener: (event: { id: string }) => void): Promise<PluginListenerHandle>;
   /** Natywna strona schowała pasek przy starcie ładowania strony, a strona została (np. pobieranie pliku). */
@@ -32,13 +36,17 @@ export interface NativeTabBarApi {
 }
 
 /** Te same ikony co w menu z WebView (lucide), jako zasoby wektorowe aplikacji. */
-export const NATIVE_TAB_ICONS: Record<MainDestinationId, string> = {
+export const NATIVE_TAB_ICONS: Record<MobileTabId, string> = {
   today: 'TabToday',
   plan: 'TabPlan',
-  history: 'TabHistory',
+  workout: 'TabWorkout',
   progress: 'TabProgress',
   profile: 'TabProfile',
 };
+
+// Wersja pluginu w buildzie. 2 = przycisk akcji pośrodku (ikona TabWorkout,
+// `prominent`). Starszy build nie ma tej ikony, więc zostaje przy menu z WebView.
+export const NATIVE_TAB_BAR_MIN_VERSION = 2;
 
 // Rejestracja przez globalny cache: ponowny import modułu (vi.resetModules
 // w testach) nie może rejestrować pluginu drugi raz w tym samym oknie.
@@ -50,13 +58,14 @@ export const getNativeTabBar = (): NativeTabBarApi => {
 
 let support: Promise<boolean> | null = null;
 
-/** Czy ten telefon rysuje menu natywnie (iOS 26+ z pluginem w buildzie). Wynik jest stały do restartu. */
+/** Czy ten telefon rysuje menu natywnie (iPhone z iOS 26+ i pluginem w tej wersji). Wynik jest stały do restartu. */
 export const nativeTabBarSupport = (): Promise<boolean> => {
   support ??= (async () => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'ios') return false;
     if (!Capacitor.isPluginAvailable('NativeTabBar')) return false;
     try {
-      return (await getNativeTabBar().isSupported()).supported === true;
+      const result = await getNativeTabBar().isSupported();
+      return result.supported === true && (result.version ?? 1) >= NATIVE_TAB_BAR_MIN_VERSION;
     } catch {
       return false;
     }
@@ -64,37 +73,43 @@ export const nativeTabBarSupport = (): Promise<boolean> => {
   return support;
 };
 
-/** Zakładka aktywna dla trasy; ta sama reguła co NavLink w menu z WebView. */
-export const activeDestinationId = (pathname: string): MainDestinationId | null => {
-  for (const destination of MAIN_DESTINATIONS) {
-    if (destination.path === '/') {
-      if (pathname === '/') return destination.id;
-    } else if (pathname === destination.path || pathname.startsWith(`${destination.path}/`)) {
-      return destination.id;
-    }
-  }
-  return null;
-};
+export type NavCover = 'none' | 'modal' | 'gone' | 'other';
+
+// Warstwy okna dialogowego (przyciemnienie i treść) w components/ui: dialog, sheet, alert-dialog.
+const MODAL_LAYER = '[data-modal-layer]';
 
 /**
  * Natywny pasek leży nad całą stroną, więc musi zniknąć, gdy cokolwiek w WebView
  * zasłania menu (arkusz, dialog, przyciemnienie przewodnika). Sprawdzamy środek
  * każdej zakładki: wystarczy jedna zasłonięta.
+ * Wynik mówi też, co zasłania: pod oknem dialogowym menu z WebView nie wraca
+ * (ma inny kształt niż pasek natywny i migało przy zamykaniu okna), pod
+ * przewodnikiem i każdą nieznaną nakładką wraca jak dotąd. `gone` to menu bez
+ * rozmiaru: ekran ładowania trasy schował cały układ strony razem z nim.
  */
-export const isNavOccluded = (
+export const navCover = (
   nav: Element,
   hitTest: (x: number, y: number) => Element | null = (x, y) => document.elementFromPoint(x, y),
-): boolean => {
+): NavCover => {
   const rect = nav.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return true;
+  if (rect.width <= 0 || rect.height <= 0) return 'gone';
   const boxes = nav.children.length > 0
     ? Array.from(nav.children).map((child) => child.getBoundingClientRect())
     : [rect];
-  return boxes.some((box) => {
+  let cover: NavCover = 'none';
+  for (const box of boxes) {
     const hit = hitTest(box.left + box.width / 2, box.top + box.height / 2);
-    return !hit || !nav.contains(hit);
-  });
+    if (hit && nav.contains(hit)) continue;
+    if (!hit || !hit.closest(MODAL_LAYER)) return 'other';
+    cover = 'modal';
+  }
+  return cover;
 };
+
+export const isNavOccluded = (
+  nav: Element,
+  hitTest?: (x: number, y: number) => Element | null,
+): boolean => navCover(nav, hitTest) !== 'none';
 
 /** Token motywu „H S% L%" (np. --primary) na RGB 0–255. */
 export const hslTokenToRgb = (token: string): Rgb | null => {

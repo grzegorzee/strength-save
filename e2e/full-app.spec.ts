@@ -906,10 +906,11 @@ test.describe('Linki krzyżowe (Z67)', () => {
     await expect(page).toHaveURL(/#\/measurements$/);
   });
 
-  test('D-T1: Historia z bottom nav, cykle z Planu', async ({ page }) => {
+  test('Historia z Postępów (2026-12-04), cykle z Planu', async ({ page }) => {
     await navigateAndWait(page, '/');
     await page.locator('nav[aria-label="Nawigacja mobilna"]')
-      .getByRole('link', { name: 'Historia' }).click();
+      .getByRole('link', { name: 'Postępy' }).click();
+    await page.getByTestId('progress-view-history').click();
     await expect(page).toHaveURL(/#\/history$/);
 
     // FIX-B T5: Cykle przeniesione z karty planu Dashboardu na stronę Planu.

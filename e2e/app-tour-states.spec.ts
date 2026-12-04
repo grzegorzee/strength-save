@@ -100,6 +100,9 @@ const driveTourToEnd = async (page: Page): Promise<string[]> => {
       await expect(page.getByTestId('email-workout-dialog')).toHaveCount(0);
     } else if (step === 'show-tabs') {
       await page.getByTestId('practice-show-tabs').click();
+    } else if (step === 'tab-history') {
+      // Historia jest widokiem Postępów: cel to zakładka w rzędzie Postępów.
+      await page.locator('[data-tour="progress-history"]').first().click();
     } else if (step?.startsWith('tab-') && step !== 'tabs-done') {
       await page.locator(`[data-tour="nav-${step.slice(4)}"]`).first().click();
     } else if (await next.isVisible().catch(() => false)) {
@@ -129,7 +132,7 @@ const prepare = async (page: Page, iso: string) => {
 
 const EXPECTED_STEPS = [
   'welcome', 'set-inputs', 'set-check', 'first-set-done', 'exercise-menu', 'finish', 'send-email', 'show-tabs',
-  'tab-plan', 'tab-history', 'tab-progress', 'tab-profile', 'tabs-done',
+  'tab-plan', 'tab-progress', 'tab-history', 'tab-profile', 'tabs-done',
 ];
 
 const runReplayScenario = async (page: Page) => {
