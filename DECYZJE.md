@@ -11,6 +11,75 @@
 
 ## DECYZJE
 
+### 2026-12-04: środkowy przycisk „Trening”, Historia w Postępach, filtry w Bazie ćwiczeń (1.1.1: iOS 157, Android 61)
+
+Właściciel pokazał makietę v3 ze środkowym przyciskiem i napisał „sprawdź sobie sam, coś
+nie wdrożyłeś”. Porównanie propozycji v3 z kodem: brakowało dwóch rzeczy z makiet.
+- **Środkowy przycisk „Trening”** (makieta: „otwiera dzisiejszy albo trwający trening”)
+  w miejscu zakładki Historia. **Zmienia decyzję D-T1 z 2026-08-20** (Historia w dolnym
+  menu). Menu telefonu: Dzisiaj, Plan, [Trening], Postępy, Profil. Boczne menu dużego
+  ekranu bez zmian (Historia zostaje tam osobną pozycją).
+- **Cel przycisku** jest ten sam co głównego przycisku karty dnia na „Dzisiaj”
+  (`src/lib/workout-start-target.ts`): trwający trening dnia planu, potem inny trwający
+  (np. szybki), potem start dzisiejszej sesji; w dzień wolny albo po treningu najbliższa
+  sesja (podgląd, bez autostartu). Urlop, plan przed startem, koniec planu i ekran powrotu
+  czekający na wybór: użytkownik zostaje na „Dzisiaj”, gdzie karta mówi dlaczego.
+  Przycisk nie liczy celu sam: prosi „Dzisiaj” (`navigate('/', { state: { startWorkout } })`),
+  więc jest jedno źródło prawdy. Na ekranie trwającej sesji tap niczego nie przeładowuje.
+- **Historia** jest piątym widokiem Postępów (`ProgressHeader`, tylko telefon). Pięć słów
+  mieści się w jednym rzędzie od 320 px (PL i EN); przy powiększonym tekście rząd się
+  zawija, nie przewija w bok. Przewodnik: rozdział zakładek idzie Plan, Postępy, Historia
+  (w Postępach), Profil; wycięcie przewodnika ma minimalny promień 4 px (kwadratowa zakładka).
+- **Filtry w Bazie ćwiczeń** (v3: „Ten sam przycisk filtrów trafi też tutaj”): wspólny hak
+  `useExerciseFilters` i `components/exercises/ExerciseFilters.tsx` dla wyboru ćwiczeń
+  i biblioteki. W bibliotece: przycisk obok wyszukiwarki, aktywne filtry pod nią, wyniki
+  bez wpisywania frazy; nazwy wyników w dwóch liniach zamiast ucięcia.
+- **Natywne menu iOS (plugin w wersji 2):** cztery zakładki systemowego `UITabBar` i przycisk
+  akcji. Build 156 ma plugin w wersji 1 (pięć zakładek), więc z nowym kodem web zostaje
+  przy menu z WebView (`NATIVE_TAB_BAR_MIN_VERSION = 2`).
+- **Uwaga właściciela po obejrzeniu symulatora** („animuje się dziwnie w jedną stronę”,
+  „jakby liquid glass ją rozwala”, „nie podoba mi się ten efekt”). Nagranie klatka po
+  klatce: soczewka zaznaczenia przejeżdżała z Postępów przez środek do „Dzisiaj”
+  i rozmazywała limonkowe koło. Poprawki:
+  1. Koło (48 pt) nie jest widokiem paska, tylko jego sąsiadem warstwę wyżej: szkło
+     paska załamuje wszystko, co leży w pasku.
+  2. Dopóki „Dzisiaj” rozstrzyga start, menu trzyma zaznaczenie poprzedniego ekranu:
+     soczewka gaśnie w miejscu zamiast jechać przez cały pasek.
+  3. Pod oknem dialogowym i po ekranie ładowania trasy menu z WebView nie wraca. Ma
+     wyższą taflę i większe koło, więc migało przez 1–3 klatki przed paskiem natywnym
+     (start treningu otwiera okno rozgrzewki, czyli działo się to przy każdym starcie).
+     Pod przewodnikiem i każdą inną nakładką wraca jak dotąd, bo przewodnik podświetla
+     jego pozycje. Kod: `navCover` (`modal` / `gone` / `other`), znacznik
+     `data-modal-layer` w `ui/dialog`, `ui/sheet`, `ui/alert-dialog`.
+  4. Telefon poziomo: pasek stawia podpis obok ikony, czyli tam, gdzie stoi koło. Podpis
+     pozycji akcji wtedy znika (czytnik ekranu dalej czyta przycisk), a koło siada
+     w tafli na miejscu swojej pozycji (środek brany z widoku pozycji ułożonego przez
+     system; gdy system zmieni budowę paska: równe kolumny tafli).
+- **Wersja:** warstwa natywna iOS zmieniła się po wysłaniu 156 do Apple, więc zgodnie
+  z regułą `live-update-baseline` jest to nowa wersja **1.1.1** (iOS 157, Android 61).
+  Baseline'y: `ios-1.1.1-157` (`6edb0c3beaf4`), `android-1.1.1-61` (`791090f6b3a1`,
+  warstwa Androida bez zmian). Nowe funkcje idą tylko buildami sklepowymi
+  (`docs/LIVE-UPDATES.md` §1), bez OTA.
+- **Sprawdzone:** Vitest 5181 (53 nowe), Functions 979, typecheck, lint (0 błędów), e2e
+  mock 462/462 (8 nowych: przycisk w dniu treningu, w dniu wolnym i przy trwającej sesji,
+  filtry biblioteki przy 393 i 320 px, pięć zakładek Postępów przy 320–390 px i tekście
+  160%), budżet paczki 1 388 804 B. Symulator iPhone 17 Pro (iOS 26.5): pion i poziom,
+  PL i EN, start treningu z Postępów nagrany klatka po klatce (soczewka gaśnie w miejscu,
+  menu z WebView nie miga przy ekranie ładowania ani przy oknie rozgrzewki), ekran
+  powrotu (zostaje na „Dzisiaj”), Historia w Postępach, motyw Papier. Emulator Androida
+  (API 36): menu z kołem, Historia w Postępach, przycisk dotknięty z Historii, filtry
+  biblioteki.
+- **Pułapka narzędzia, nie błąd aplikacji:** serwer demonstracyjny do symulatora ładował
+  aplikację dwa razy, gdy pliki `src` zmieniły się w trakcie jego pracy (Vite dopisuje
+  `?t=` do adresu `main.tsx`, a filtr skryptu szukał dokładnego adresu). Objawy: ekran
+  startowy zamiast Planu i mignięcie „Coś poszło nie tak”. Po poprawce filtra i restarcie
+  serwera oba znikają; w e2e i w paczce produkcyjnej `main.tsx` ładuje się raz.
+- **Nie sprawdzone:** fizyczny iPhone (iOS 27), VoiceOver na przycisku akcji, Dynamic
+  Type na pasku natywnym, iPad (natywne menu wyłączone). Pierwsze wejście na dany ekran
+  w sesji dalej przygasza pasek natywny na ułamek sekundy (ekran ładowania trasy chowa
+  układ strony; tak samo było w 156): do PLAN.
+Do zrobienia: wydanie 1.1.1 (web, iOS 157 w miejsce 156 w kolejce App Review, Android 61).
+
 ### 2026-12-04: iOS 1.1.0 (156) w TestFlight i w kolejce App Review
 
 Właściciel zaakceptował umowę Apple („umowa zaakceptowana, możesz wgrywać”); blokada 403
