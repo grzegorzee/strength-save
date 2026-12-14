@@ -135,8 +135,20 @@ describe("runPrPush", () => {
     expect(deps.claimPrPush).not.toHaveBeenCalled();
   });
 
+  it("ten sam identyfikator innego wariantu nie tworzy rekordu", async () => {
+    const deps = baseDeps();
+    const result = await runPrPush(deps, workout({
+      exercises: [{ exerciseId: "squat", name: "Przysiad goblet", sets: [{ reps: 5, weight: 100, completed: true }] }],
+    }));
+    expect(result).toEqual({ status: "no-prs" });
+  });
+
   it("EN + lbs: nazwa i jednostka usera", async () => {
     const deps = baseDeps({
+      listBaselineWorkouts: async () => [workout({
+        id: "goblet-old", date: "2026-07-14",
+        exercises: [{ exerciseId: "squat", name: "Przysiad goblet", sets: [{ reps: 5, weight: 95, completed: true }] }],
+      })],
       getUser: vi.fn(async () => ({ status: "active", language: "en", preferences: { unit: "lbs" } })),
     });
     await runPrPush(deps, workout({
@@ -218,5 +230,29 @@ describe("runPrPush — bodyweight_loaded (F6)", () => {
     const loadBodyWeightTimeline = vi.fn(async () => []);
     await runPrPush(baseDeps({ loadBodyWeightTimeline }), workout());
     expect(loadBodyWeightTimeline).not.toHaveBeenCalled();
+  });
+});
+
+describe("historia PR na telefonie", () => {
+  it("weryfikuje kandydata także poza pierwszą setką i porównuje po nazwie między planami", async () => {
+    const older = workout({
+      id: "w-first", date: "2025-01-02",
+      exercises: [{ exerciseId: "previous-plan", name: "  PRZYSIAD  ", sets: [{ reps: 5, weight: 120, completed: true }] }],
+    });
+    const first = Array.from({ length: 100 }, (_, i) => ({ ...baseline()[0], id: String(i) }));
+    const deps = baseDeps({
+      listBaselineWorkouts: vi.fn(async (_uid, _date, _limit, cursor) => cursor ? [older] : first),
+    });
+    expect(await runPrPush(deps, workout())).toEqual({ status: "no-prs" });
+    expect(deps.listBaselineWorkouts).toHaveBeenCalledTimes(2);
+    expect(deps.sendMulticast).not.toHaveBeenCalled();
+  });
+
+  it("nie pomija rekordu, kiedy ćwiczenie wraca po ponad 100 treningach", async () => {
+    const recent = Array.from({ length: 100 }, (_, i) => workout({ id: String(i), date: "2026-07-14", exercises: [] }));
+    const deps = baseDeps({
+      listBaselineWorkouts: vi.fn(async (_uid, _date, _limit, cursor) => cursor ? baseline() : recent),
+    });
+    expect(await runPrPush(deps, workout())).toMatchObject({ status: "sent", prs: 1 });
   });
 });

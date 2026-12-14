@@ -3,6 +3,7 @@ import type { StravaActivity } from '@/types/strava';
 import type { TrainingDay } from '@/data/trainingPlan';
 import type { LanguageCode } from '@/i18n';
 import { getWeekBounds, calculateTonnage, filterWorkoutsByPeriod } from '@/lib/summary-utils';
+import { isChronologicallyBefore } from '@/lib/session-prs';
 import { detectNewPRs } from '@/lib/pr-utils';
 import { localizeExerciseName } from '@/data/exercise-i18n';
 import { formatLocalDate, parseLocalDateSafe } from '@/lib/utils';
@@ -86,11 +87,11 @@ export function prepareWeeklyData(
   // zamiast rzucać RangeError w useMemo zakładki Tygodnie.
   const historicalWorkouts = completedWorkouts.filter(w => {
     const d = parseLocalDateSafe(w.date);
-    return d !== null && d < bounds.start;
+    return d !== null && d <= bounds.end;
   });
   const prs: WeeklySummaryStats['prs'] = [];
   weekWorkouts.forEach(w => {
-    const detected = detectNewPRs(w, historicalWorkouts, allNames);
+    const detected = detectNewPRs(w, historicalWorkouts.filter(other => isChronologicallyBefore(other, w)), allNames);
     // Z156: nazwy PR-ów lokalizowane u źródła — snapshoty w treningach są kanoniczne PL.
     detected.forEach(pr => prs.push({ exerciseName: localizeExerciseName(pr.exerciseName, lang), type: pr.type, newValue: pr.newValue }));
   });

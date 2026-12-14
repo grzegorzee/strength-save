@@ -26,15 +26,18 @@ export const buildHistoryRowMeta = (
   // F6: typ bodyweight_loaded po nazwie — domyślnie biblioteka; Historia podaje
   // predykat z własnymi ćwiczeniami (custom_exercises.tracking).
   isBodyweightLoaded: (name: string) => boolean = isBodyweightLoadedExercise,
+  recordsReady = true,
+  visibleIds?: ReadonlySet<string>,
 ): Map<string, HistoryRowMeta> => {
   const meta = new Map<string, HistoryRowMeta>();
   // Chronologicznie: PR sesji liczony względem WCZEŚNIEJSZYCH ukończonych sesji.
-  const chronological = [...workouts].sort((a, b) => a.date.localeCompare(b.date));
+  const chronological = [...workouts].sort((a, b) => a.date.localeCompare(b.date)
+    || (a.completedAt ?? a.startedAt ?? 0) - (b.completedAt ?? b.startedAt ?? 0));
   const seen: WorkoutSession[] = [];
 
   chronological.forEach((w) => {
     let prCount = 0;
-    if (w.completed) {
+    if (recordsReady && w.completed && (!visibleIds || visibleIds.has(w.id))) {
       const names = new Map<string, string>();
       const bodyweightIds = new Set<string>();
       // F6: bodyweight_loaded liczy PR po (dociążenie, powtórzenia), nie po samych powtórzeniach.
@@ -45,8 +48,8 @@ export const buildHistoryRowMeta = (
         if (isBodyweightLoaded(ex.name ?? '')) trackingByExerciseId.set(ex.exerciseId, 'bodyweight_loaded');
       });
       prCount = detectNewPRs(w, seen, names, bodyweightIds, { trackingByExerciseId }).length;
-      seen.push(w);
     }
+    if (w.completed) seen.push(w);
     meta.set(w.id, {
       durationLabel: typeof w.durationSec === 'number' && w.durationSec > 0
         ? formatDurationCompact(w.durationSec)

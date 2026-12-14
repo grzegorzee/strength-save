@@ -637,6 +637,7 @@ export const en: Record<keyof typeof pl, string> = {
   'cycles.endPlanConfirmDesc': 'We will save the current block as ended today and keep your full workout history in cycles. You can pick a new plan right away or stay without an active plan.',
   'cycles.endPlanConfirmAction': 'End and choose new',
   'cycles.endPlanDone': 'Plan ended. Choose the next block.',
+  'cycles.endPlanRetry': 'Your history has not loaded yet. Check your connection and try again.',
   'cycles.endPlanFailed': 'Could not end the plan',
   'cycles.repeatStarted': 'Started a new cycle of the same plan',
   'cycles.repeatFailed': 'Could not repeat the plan',

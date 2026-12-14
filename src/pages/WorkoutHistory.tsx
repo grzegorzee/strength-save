@@ -23,6 +23,7 @@ import { useCurrentUser } from '@/contexts/UserContext';
 import { workoutDraftDb } from '@/lib/workout-draft-db';
 import { WORKOUT_SYNC_STATE_CHANGED_EVENT } from '@/lib/workout-sync-entries';
 import { useWorkoutHistoryPage } from '@/hooks/useWorkoutHistoryPage';
+import { useRecordHistory } from '@/hooks/useRecordHistory';
 import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
 import { buildBodyWeightTimeline, normalizeBodyweightLoadedWorkouts } from '@/lib/bodyweight-load';
 import { isBodyweightLoadedExercise } from '@/data/exerciseLibrary';
@@ -108,7 +109,8 @@ const WorkoutHistory = () => {
   // Fala 2: sesje przeszłego cyklu spoza paginowanego okna (lazy, cache per cykl).
   const { entries: cycleSessionEntries, load: loadCycleSessions } = useCycleSessions(uid);
   // F6: sonda pomiarów (masa ciała z dnia treningu) do normalizacji legacy.
-  const { measurements } = useFirebaseWorkouts(uid, { measurements: 'latest', workouts: 'recent' });
+  const reads = useFirebaseWorkouts(uid, { measurements: 'latest' });
+  const { measurements } = reads;
   const bodyWeightTimeline = useMemo(() => buildBodyWeightTimeline(measurements ?? []), [measurements]);
   // F6: bodyweight_loaded także dla własnych ćwiczeń (etykiety MC i PR dociążenia).
   // Normalizacja legacy zostaje po bibliotece: własne ćwiczenia nie mają danych sprzed F6.
@@ -139,7 +141,14 @@ const WorkoutHistory = () => {
   }, [workouts, cycleSessionEntries, bodyWeightTimeline]);
 
   // Czas trwania + PR per sesja liczone RAZ dla listy (Z80), nie per wiersz w renderze.
-  const rowMeta = useMemo(() => buildHistoryRowMeta(allSessions, isLoadedName), [allSessions, isLoadedName]);
+  const records = useRecordHistory(uid, reads, resolver);
+  const rowMeta = useMemo(() => {
+    // Filtry i paginacja zmieniają widoczną listę, nie punkt odniesienia PR.
+    const all = new Map(allSessions.map(w => [w.id, w]));
+    const visibleIds = new Set(all.keys());
+    for (const session of records.sessions) all.set(session.id, session);
+    return buildHistoryRowMeta([...all.values()], isLoadedName, records.ready, visibleIds);
+  }, [allSessions, records.sessions, records.ready, isLoadedName]);
 
   // Jedno źródło filtra deletedIds — obejmuje też sesje dociągnięte lazy.
   const liveSessions = useMemo(

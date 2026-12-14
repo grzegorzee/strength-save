@@ -31,6 +31,16 @@ const baseCtx = (over: Partial<SessionPRContext> = {}): SessionPRContext => ({
 });
 
 describe('computeSessionPRs (E-T1)', () => {
+  it('nowy plan: 105 po 100 nie jest rekordem, jeśli wcześniej wykonano 120 pod innym id', () => {
+    const ctx = baseCtx();
+    const old = workout('old', '2026-06-02', 120, { cycleId: 'different-plan' });
+    old.exercises[0].exerciseId = 'previous-slot';
+    old.exercises[0].name = '  WYCISKANIE   sztangi ';
+    ctx.workouts.push(old);
+    expect(computeSessionPRs(ctx)).toEqual([]);
+    ctx.exerciseSets['ex-1'][0].weight = 125;
+    expect(computeSessionPRs(ctx)[0]).toMatchObject({ oldValue: 120, newValue: 125 });
+  });
   it('wykrywa PR ciężaru względem wcześniejszych treningów (dane, nie stan)', () => {
     const prs = computeSessionPRs(baseCtx());
     expect(prs.length).toBeGreaterThan(0);

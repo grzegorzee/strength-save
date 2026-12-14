@@ -38,7 +38,8 @@ vi.mock('firebase/firestore', () => ({
     limitCalls.push(value);
     return 'limit';
   }),
-  onSnapshot: vi.fn((query: unknown, onNext: SnapshotHandler) => {
+  onSnapshot: vi.fn((query: unknown, ...args: unknown[]) => {
+    const onNext = (typeof args[0] === 'function' ? args[0] : args[1]) as SnapshotHandler;
     snapshotHandlers.push(onNext);
     const unsubscribe = vi.fn();
     unsubscribeSpies.push(unsubscribe);

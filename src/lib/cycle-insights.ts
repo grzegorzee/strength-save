@@ -2,6 +2,7 @@ import type { TrainingDay } from '@/data/trainingPlan';
 import { trainingPlan as defaultPlan } from '@/data/trainingPlan';
 import type { WorkoutSession } from '@/types';
 import type { PlanCycle, PlanCycleStats } from '@/types/cycles';
+import { isChronologicallyBefore } from '@/lib/session-prs';
 import { calculate1RM, detectNewPRs } from '@/lib/pr-utils';
 import { resolvePlannedDay, type ScheduleOverrides } from '@/lib/plan-schedule';
 import { addCalendarDays, calendarDayDiff, formatLocalDate, parseLocalDate } from '@/lib/utils';
@@ -166,7 +167,7 @@ export const computeCycleStats = (
   // najlepszy wynik z CAŁEJ historii sprzed tego treningu (nie top-N najmocniejszych ćwiczeń cyklu).
   const prExerciseIds = new Set<string>();
   for (const w of cycleWorkouts) {
-    const before = completedWorkouts.filter((x) => x.date < w.date);
+    const before = completedWorkouts.filter((x) => isChronologicallyBefore(x, w));
     for (const pr of detectNewPRs(w, before, exerciseNames)) {
       prExerciseIds.add(pr.exerciseId);
     }

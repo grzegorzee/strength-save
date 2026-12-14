@@ -1,3 +1,4 @@
+import { getExerciseBest1RM } from '@/lib/pr-utils';
 import type { SetData, WorkoutSession } from '@/types';
 
 // PR na żywo w trakcie sesji (Runna pakiet 1, spec A4): świeżo odhaczona seria
@@ -6,19 +7,8 @@ import type { SetData, WorkoutSession } from '@/types';
 // trening ustala baseline, nie bije go.
 
 /** Max ciężar ukończonych serii roboczych ćwiczenia w podanych treningach. */
-export const bestPreviousWeight = (workouts: WorkoutSession[], exerciseId: string): number => {
-  let best = 0;
-  for (const workout of workouts) {
-    if (!workout.completed) continue;
-    for (const exercise of workout.exercises) {
-      if (exercise.exerciseId !== exerciseId) continue;
-      for (const set of exercise.sets) {
-        if (set.completed && !set.isWarmup && set.weight > best) best = set.weight;
-      }
-    }
-  }
-  return best;
-};
+export const bestPreviousWeight = (workouts: WorkoutSession[], exerciseId: string, name?: string): number =>
+  getExerciseBest1RM(workouts, exerciseId, name).maxWeight;
 
 /**
  * Ciężar świeżo odhaczonej serii bijącej rekord albo null.

@@ -643,6 +643,7 @@ export const pl = {
   'cycles.endPlanConfirmDesc': 'Zapiszemy obecny blok jako zakończony dzisiaj i zachowamy pełną historię treningów w cyklach. Możesz od razu wybrać nowy plan albo zostać bez aktywnego planu.',
   'cycles.endPlanConfirmAction': 'Zakończ i wybierz nowy',
   'cycles.endPlanDone': 'Plan zakończony. Wybierz kolejny blok.',
+  'cycles.endPlanRetry': 'Historia jeszcze się nie wczytała. Sprawdź połączenie i spróbuj ponownie.',
   'cycles.endPlanFailed': 'Nie udało się zakończyć planu',
   'cycles.repeatStarted': 'Rozpoczęto nowy cykl tego samego planu',
   'cycles.repeatFailed': 'Nie udało się powtórzyć planu',

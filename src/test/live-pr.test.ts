@@ -23,6 +23,19 @@ const history: WorkoutSession[] = [{
 }];
 
 describe('bestPreviousWeight', () => {
+  it('łączy plany i szybkie treningi po nazwie, rozróżnia warianty mimo ponownego użycia id', () => {
+    const name = 'Przysiad ze sztangą (High Bar)';
+    const old = [{ ...history[0], exercises: [
+      { exerciseId: 'old', name, sets: [set(100), set(160, true, true)] },
+      { exerciseId: 'adhoc-ex-squat', name, sets: [set(95)] },
+      { exerciseId: 'new', name: 'Przysiad ze sztangą (Low Bar)', sets: [set(140)] },
+    ] }];
+    const bestBefore = bestPreviousWeight(old, 'new', name);
+    expect(bestBefore).toBe(100);
+    expect(detectLiveWeightPR({ nextSets: [set(90)], bestBefore })).toBeNull();
+    expect(detectLiveWeightPR({ nextSets: [set(100)], bestBefore })).toBeNull();
+    expect(detectLiveWeightPR({ nextSets: [set(105)], bestBefore })).toBe(105);
+  });
   it('max ciężar z ukończonych serii historii ćwiczenia', () => {
     expect(bestPreviousWeight(history, 'ex-1')).toBe(100);
   });

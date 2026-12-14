@@ -1,6 +1,6 @@
 import type { WorkoutSession } from '@/types';
 import type { BadgeTier } from '@/components/kinetic/AchievementBadge';
-import { calculate1RM, getExerciseBest1RM } from './pr-utils';
+import { calculate1RM, getExerciseBest1RM, recordNameKey } from './pr-utils';
 import { formatLocalDate, parseLocalDate } from './utils';
 import { calculateTonnage, getWeekBounds } from './summary-utils';
 
@@ -19,24 +19,14 @@ export interface OneRMProgress {
 export const getExercise1RMProgress = (
   workouts: WorkoutSession[],
   exerciseId: string,
+  name?: string,
 ): OneRMProgress => {
-  const best = getExerciseBest1RM(workouts, exerciseId);
+  const best = getExerciseBest1RM(workouts, exerciseId, name);
   if (best.best1RM <= 0) {
     return { best1RM: 0, bestDate: '', prevBest1RM: 0, delta: 0 };
   }
 
-  let prevBest1RM = 0;
-  workouts.forEach(w => {
-    if (w.date >= best.bestDate) return; // tylko treningi ściśle wcześniejsze
-    w.exercises.forEach(ex => {
-      if (ex.exerciseId !== exerciseId) return;
-      ex.sets.forEach(set => {
-        if (!set.completed || set.isWarmup || set.weight <= 0) return;
-        const est = calculate1RM(set.weight, set.reps);
-        if (est > prevBest1RM) prevBest1RM = est;
-      });
-    });
-  });
+  const prevBest1RM = getExerciseBest1RM(workouts.filter(w => w.date < best.bestDate), exerciseId, name).best1RM;
 
   const delta = prevBest1RM > 0 ? Math.round((best.best1RM - prevBest1RM) * 10) / 10 : 0;
   return { best1RM: best.best1RM, bestDate: best.bestDate, prevBest1RM, delta };
@@ -102,16 +92,18 @@ export const buildExerciseRecords = (
   workouts.forEach(workout => {
     if (!workout.completed) return;
     workout.exercises.forEach(ex => {
-      let record = exerciseMap.get(ex.exerciseId);
+      const name = resolveName(workout, ex.exerciseId);
+      const key = recordNameKey(ex.name || name) || ex.exerciseId;
+      let record = exerciseMap.get(key);
       if (!record) {
         record = {
           exerciseId: ex.exerciseId,
-          name: resolveName(workout, ex.exerciseId),
+          name,
           maxWeight: 0,
           maxReps: 0,
           history: [],
         };
-        exerciseMap.set(ex.exerciseId, record);
+        exerciseMap.set(key, record);
       }
 
       ex.sets.forEach(set => {

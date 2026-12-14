@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '@/components/EmptyState';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useRecordHistory } from '@/hooks/useRecordHistory';
 import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
 import { useCurrentUser } from '@/contexts/UserContext';
 import { Trophy, Dumbbell, Target, TrendingUp, TrendingDown, ChevronRight, Zap, Sunrise, RotateCcw, Swords, CalendarCheck, Medal } from 'lucide-react';
@@ -12,7 +13,7 @@ import { buildWorkoutResolver } from '@/lib/exercise-name-resolver';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { getExerciseBest1RM } from '@/lib/pr-utils';
+import { getExerciseBest1RM, recordNameKey } from '@/lib/pr-utils';
 import {
   buildExerciseRecords,
   getExercise1RMProgress,
@@ -103,7 +104,8 @@ const Achievements = () => {
   const navigate = useNavigate();
   const { unit, fmt, toDisplay, fmtTonnage } = useUnit();
   const { uid } = useCurrentUser();
-  const { workouts, getTotalWeight, getCompletedWorkoutsCount, isLoaded } = useFirebaseWorkouts(uid, { measurements: 'none' });
+  const reads = useFirebaseWorkouts(uid, { measurements: 'none' });
+  const { getTotalWeight, getCompletedWorkoutsCount, isLoaded } = reads;
   const { plan: trainingPlan, scheduleOverrides } = useTrainingPlan(uid);
   const { cycles } = usePlanCycles(uid);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseRecord | null>(null);
@@ -116,6 +118,8 @@ const Achievements = () => {
 
   const formatShortDate = (date: string) =>
     formatLocalDateLabel(date, dateLocale(lang), { day: 'numeric', month: 'short' });
+
+  const { sessions: workouts } = useRecordHistory(uid, reads, resolver);
 
   // Rekordy budujemy z SAMYCH treningów (nie z aktualnego planu), żeby ćwiczenia ze starych
   // planów nie znikały po zmianie planu. Nazwy resolwuje resolver (snapshot → cykl → plan).
@@ -130,30 +134,18 @@ const Achievements = () => {
 
   // Rekordy 1RM (szacowane) — wspólne źródło dla "życiowych rekordów" i pełnej listy 1RM.
   const oneRMRecords = useMemo(() => {
-    const seen = new Map<string, { name: string; canonicalName: string }>();
+    const seen = new Map<string, { id: string; name: string; canonicalName: string }>();
     workouts.forEach(w => w.exercises.forEach(ex => {
-      if (!seen.has(ex.exerciseId)) {
-        seen.set(ex.exerciseId, {
-          name: resolver.resolveExerciseName(w, ex.exerciseId),
-          // Z156: kanoniczna PL do lookupów (dialog progresji, isBodyweightExercise).
-          canonicalName: resolver.resolveCanonicalExerciseName(w, ex.exerciseId),
-        });
-      }
+      const canonicalName = resolver.resolveCanonicalExerciseName(w, ex.exerciseId);
+      const key = recordNameKey(canonicalName);
+      if (!seen.has(key)) seen.set(key, {
+        id: ex.exerciseId, name: resolver.resolveExerciseName(w, ex.exerciseId), canonicalName,
+      });
     }));
-    const sorted = Array.from(seen.entries())
-      .map(([id, names]) => ({ ...getExerciseBest1RM(workouts, id), ...names }))
+    return Array.from(seen.values())
+      .map(({ id, ...names }) => ({ ...getExerciseBest1RM(workouts, id, names.canonicalName), ...names }))
       .filter(r => r.best1RM > 0)
       .sort((a, b) => b.best1RM - a.best1RM);
-    // Dedup po nazwie: różne exerciseId mogą mapować na to samo ćwiczenie (np. id
-    // z planu vs z biblioteki) i bez tego rekord pokazuje się dwukrotnie. Lista jest
-    // posortowana malejąco po 1RM, więc pierwsze wystąpienie = najsilniejsze.
-    const seenNames = new Set<string>();
-    return sorted.filter(r => {
-      const key = r.name.trim().toLowerCase();
-      if (seenNames.has(key)) return false;
-      seenNames.add(key);
-      return true;
-    });
   }, [resolver, workouts]);
 
   const exerciseNames = useMemo(() => {
@@ -170,7 +162,7 @@ const Achievements = () => {
 
   // Top 3 życiowe rekordy 1RM z przyrostem względem poprzedniego najlepszego.
   const lifePRs = useMemo(
-    () => oneRMRecords.slice(0, 3).map(r => ({ id: r.exerciseId, name: r.name, ...getExercise1RMProgress(workouts, r.exerciseId) })),
+    () => oneRMRecords.slice(0, 3).map(r => ({ id: r.canonicalName, name: r.name, ...getExercise1RMProgress(workouts, r.exerciseId, r.canonicalName) })),
     [oneRMRecords, workouts],
   );
 
@@ -494,7 +486,7 @@ const Achievements = () => {
             <div className="space-y-2">
               {exerciseRecords.map((record) => (
                 <div
-                  key={record.exerciseId}
+                  key={record.exerciseId + record.name}
                   className="flex items-center justify-between p-4 rounded-lg bg-surface-low hover:bg-surface-high cursor-pointer transition-colors"
                   onClick={() => setSelectedExercise(record)}
                 >
@@ -536,7 +528,7 @@ const Achievements = () => {
             <div className="space-y-2">
               {oneRMRecords.map(record => (
                 <div
-                  key={record.exerciseId}
+                  key={record.exerciseId + record.name}
                   className="flex items-start justify-between gap-3 rounded-lg bg-surface-low p-3"
                 >
                   <div className="flex-1 min-w-0">

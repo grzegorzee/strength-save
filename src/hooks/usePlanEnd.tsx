@@ -8,7 +8,7 @@ import { buildPlanEventEmitter } from '@/lib/user-events';
 import { workoutDraftDb } from '@/lib/workout-draft-db';
 
 // Plan i Cykle używają tego samego potwierdzenia, archiwizacji i ochrony szkiców.
-export function usePlanEnd(deps: EndPlanDeps) {
+export function usePlanEnd(deps: EndPlanDeps & { recordsReady: boolean }) {
   const { t, lang } = useTranslation();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -36,6 +36,10 @@ export function usePlanEnd(deps: EndPlanDeps) {
     setIsEndingPlan(true);
     try {
       if (!await canClosePlan()) return;
+      if (!deps.recordsReady) {
+        toast({ title: t('cycles.endPlanRetry'), variant: 'destructive' });
+        return;
+      }
       if (request.start !== deps.planStartDate) throw new Error('plan-changed');
       const result = await endPlan({ chooseNew: request.chooseNew }, {
         ...deps, lang, emitPlanEvent: buildPlanEventEmitter(deps.uid),

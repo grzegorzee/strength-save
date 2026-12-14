@@ -105,3 +105,12 @@ describe('buildLocalWeeklySummaries (Z78)', () => {
     expect(summaries[0].stats.totalTimeMinutes).toBe(180);
   });
 });
+
+it('powtórka starego ciężaru po rekordzie w tym samym tygodniu nie daje drugiego PR', () => {
+  const workouts = [
+    session('a', '2026-06-22', 70), session('b', '2026-06-29', 90), session('c', '2026-06-30', 80),
+  ];
+  workouts[2].exercises[0].exerciseId = 'different-plan';
+  const [week] = buildLocalWeeklySummaries(workouts, [], [], new Date('2026-07-01T12:00:00'));
+  expect(week.stats.prs.map(pr => pr.newValue)).toEqual([90]);
+});

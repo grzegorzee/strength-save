@@ -7,6 +7,7 @@ import { AddCardioDialog } from '@/components/AddCardioDialog';
 import { WeekReportCard } from '@/components/WeekReportCard';
 import { useWeekActivitySummary } from '@/hooks/useWeekActivitySummary';
 import { unifiedToManual, type ManualActivity } from '@/lib/manual-activity';
+import { useRecordHistory } from '@/hooks/useRecordHistory';
 import { usePlanEnd } from '@/hooks/usePlanEnd';
 import { usePlanCycles } from '@/hooks/usePlanCycles';
 import { useCurrentUser } from '@/contexts/UserContext';
@@ -186,7 +187,8 @@ const TrainingPlan = () => {
   const { t, lang } = useTranslation();
   const { uid, canUseStrava, profile } = useCurrentUser();
   const [managePlan, setManagePlan] = useState(false);
-  const { getLatestWorkout, workouts, backfillHistoricalWorkouts } = useFirebaseWorkouts(uid, { measurements: 'none', workouts: managePlan ? 'full' : 'recent' });
+  const reads = useFirebaseWorkouts(uid, { measurements: 'none', workouts: managePlan ? 'full' : 'recent' });
+  const { getLatestWorkout, workouts, backfillHistoricalWorkouts } = reads;
   const { plan: trainingPlan, isLoaded: planIsLoaded, isCustom, planError, hasServerSnapshot: planFromServer, planStartDate, currentWeek: hookCurrentWeek, planDurationWeeks, weeksRemaining, isPlanExpired, savePlan, reducedMode, setReducedMode, vacation, setVacation, scheduleOverrides, moveScheduledDay, skippedDates, setDaySkipped, progression, saveDeloadDecision, planStatus, planName, setPlanStatus } = useTrainingPlan(uid);
   const { toast } = useToast();
   // C-T1: wejście w tryb urlopu z ekranu Planu (dotąd dialog istniał tylko na
@@ -234,9 +236,11 @@ const TrainingPlan = () => {
 
   const { cycles, isLoaded: cyclesLoaded, createActiveCycle, archiveCurrentPlan } = usePlanCycles(uid);
 
+  const resolver = useMemo(() => buildWorkoutResolver(trainingPlan, cycles, lang), [trainingPlan, cycles, lang]);
+  const records = useRecordHistory(uid, reads, resolver);
   const { askToEnd, isEndingPlan, endPlanDialog } = usePlanEnd({
-    uid, currentPlan: trainingPlan, planStartDate, planDurationWeeks, workouts,
-    archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus,
+    uid, currentPlan: trainingPlan, planStartDate, planDurationWeeks, workouts: records.sessions,
+    archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus, recordsReady: records.ready,
   });
 
   // C-T4: jedna karta decyzyjna końca planu — to samo źródło co Dashboard/Cykle.
@@ -309,7 +313,6 @@ const TrainingPlan = () => {
     () => unifiedActivities.filter(a => a.source === 'manual' || stravaConnection.connected),
     [unifiedActivities, stravaConnection.connected],
   );
-  const resolver = useMemo(() => buildWorkoutResolver(trainingPlan, cycles, lang), [trainingPlan, cycles, lang]);
   const completedWorkouts = useMemo(() => selectCompletedWorkouts(workouts), [workouts]);
 
   // Bug 51: safe parse nad surowymi rekordami — jedna semantycznie niemożliwa

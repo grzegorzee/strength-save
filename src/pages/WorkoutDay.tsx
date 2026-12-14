@@ -21,6 +21,7 @@ import { ExerciseCard } from '@/components/ExerciseCard';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import type { TrainingDay, Exercise } from '@/data/trainingPlan';
 import { useTrainingPlan } from '@/hooks/useTrainingPlan';
+import { useRecordHistory } from '@/hooks/useRecordHistory';
 import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
 import { isPaywallPlatform, useSubscription } from '@/hooks/useSubscription';
 import { usePlanCycles } from '@/hooks/usePlanCycles';
@@ -182,6 +183,7 @@ const WorkoutDay = () => {
   const watchCapability = subscription.loading
     ? undefined
     : buildWatchCapabilitySnapshot(subscription);
+  const workoutReads = useFirebaseWorkouts(uid, { measurements: 'latest' });
   const {
     workouts,
     createWorkoutSession,
@@ -191,7 +193,7 @@ const WorkoutDay = () => {
     measurements,
     isLoaded: workoutsLoaded,
     workoutsFromCache,
-  } = useFirebaseWorkouts(uid, { measurements: 'latest' });
+  } = workoutReads;
   // F6: masa ciała z najnowszego pomiaru, który ją zawiera (pomiar obwodów jej nie zasłania).
   const latestBodyWeightKg = selectLatestBodyWeightKg(measurements);
   const { plan: trainingPlan, swapExercise, isLoaded: planLoaded, progression, currentWeek, planDurationWeeks, reducedMode, vacation } = useTrainingPlan(uid);
@@ -229,6 +231,7 @@ const WorkoutDay = () => {
   // OSOBNA kolekcja, nie dayNotes draftu (nie mieszać z notatką PO treningu).
   const { getDayNote, saveDayNote } = useWorkoutDayNotes(uid);
   const resolver = useMemo(() => buildWorkoutResolver(trainingPlan, cycles, lang), [trainingPlan, cycles, lang]);
+  const { sessions: recordSessions, ready: recordsReady } = useRecordHistory(uid, workoutReads, resolver);
 
   const today = formatLocalDate(new Date());
   const targetDate = searchParams.get('date') || today;
@@ -815,14 +818,14 @@ const WorkoutDay = () => {
             // F3: faza rampy liczona dla daty SESJI (ta sama co cel/prefill).
             todayISO: targetDate,
           }, lang, unit),
-        historicalBest: getExerciseBest1RM(workouts, exercise.id, exercise.name),
+        historicalBest: getExerciseBest1RM(recordSessions, exercise.id, exercise.name),
         rzaAdvice: getRzaAdvice(workouts, exercise.id, exercise.name),
         // Z74: ostatnia notatka z poprzedniej sesji tego ćwiczenia.
         lastNote: getExerciseNoteHistory(workouts, exercise.id, 1)[0]?.note,
       });
     });
     return map;
-  }, [day, workouts, previousWorkout, previousSetsByName, lang, unit, resolveIsBodyweight, resolveTracking, reducedMode, vacation, targetDate]);
+  }, [day, workouts, recordSessions, previousWorkout, previousSetsByName, lang, unit, resolveIsBodyweight, resolveTracking, reducedMode, vacation, targetDate]);
 
   // Z120: cele tygodnia z silnika progresji (plan z włączoną progresją). Czysta
   // kalkulacja, zero zapisów. F3 (2026-09-29): tryb / urlop i rampa po nich
@@ -2040,12 +2043,19 @@ const WorkoutDay = () => {
 
   // Runna p.1 (spec A4): baza do PR na żywo — poprzednie UKOŃCZONE sesje bez
   // bieżącej; ref, żeby handleSetsChange (useCallback) widział świeże dane.
-  const livePRSourceWorkouts = useMemo(
-    () => selectCompletedWorkouts(workouts.filter(w => w.id !== sessionId)),
-    [workouts, sessionId],
-  );
-  const livePRSourceRef = useRef(livePRSourceWorkouts);
-  livePRSourceRef.current = livePRSourceWorkouts;
+  const liveBest = useMemo(() => {
+    const bests = new Map<string, number>();
+    if (!recordsReady || !cyclesLoaded || !day) return bests;
+    const history = selectCompletedWorkouts(recordSessions.filter(w => w.id !== sessionId));
+    for (const exercise of day.exercises) {
+      // Asysta, czas, dystans i masa ciała mają odrębne reguły w podsumowaniu.
+      if (resolveTracking(exercise.name) !== 'weight_reps') continue;
+      bests.set(exercise.id, bestPreviousWeight(history, exercise.id, exercise.name));
+    }
+    return bests;
+  }, [recordsReady, cyclesLoaded, day, recordSessions, sessionId, resolveTracking]);
+  const liveBestRef = useRef(liveBest);
+  liveBestRef.current = liveBest;
 
   // Spec A5: backfill rekordów sprzed instalacji — baseline detekcji PR
   // (max z historią w apce), zmapowany na id ćwiczeń bieżącego dnia.
@@ -2077,10 +2087,9 @@ const WorkoutDay = () => {
     // Runna p.1 (spec A4): PR na żywo — porównanie ze stanem SPRZED tej zmiany
     // (exerciseSetsRef jeszcze nie zaktualizowany).
     // Spec A5: baseline = max(historia w apce, backfill sprzed instalacji).
-    const bestBefore = Math.max(
-      bestPreviousWeight(livePRSourceRef.current, exerciseId),
-      backfillRef.current.get(exerciseId) ?? 0,
-    );
+    const previousBest = liveBestRef.current.get(exerciseId);
+    const bestBefore = previousBest === undefined ? 0
+      : Math.max(previousBest, backfillRef.current.get(exerciseId) ?? 0);
     const livePR = detectLiveWeightPR({
       previousSets: exerciseSetsRef.current[exerciseId],
       nextSets: sanitizedSets,
@@ -2627,7 +2636,9 @@ const WorkoutDay = () => {
       const effectivePRs = computeSessionPRs({
         sessionId,
         exerciseSets: autoCompletion.exerciseSets,
-        workouts,
+        // Zapis się udał, ale listener w tej klatce może jeszcze zwracać szkic.
+        workouts: recordsReady && cyclesLoaded ? recordSessions.map(w => w.id === sessionId
+          ? { ...w, completed: true, completedAt: w.completedAt ?? Date.now() } : w) : [],
         dayExercises: day.exercises.filter((exercise) => !skippedExercisesRef.current.includes(exercise.id)),
         resolveIsBodyweight,
         resolveTracking,
@@ -2635,7 +2646,9 @@ const WorkoutDay = () => {
         backfillWeightOf: id => backfillByExerciseId.get(id) ?? 0,
       });
       if (effectivePRs.length > 0) {
-        const prNames = effectivePRs.map(pr => pr.exerciseName).join(', ');
+        const prNames = effectivePRs.map(pr => pr.type === '1rm'
+          ? `${pr.exerciseName} · ${t('pr.est1rmValue', { value: fmt(pr.newValue) })}`
+          : pr.exerciseName).join(', ');
         toast({
           title: t('workout.toast.newPRTitle', { n: effectivePRs.length }),
           description: prNames,
@@ -2959,7 +2972,7 @@ const WorkoutDay = () => {
     const derivedSessionPRs = sessionId ? computeSessionPRs({
       sessionId,
       exerciseSets: summaryExerciseSets,
-      workouts,
+      workouts: recordsReady && cyclesLoaded ? recordSessions : [],
       dayExercises: summaryExercises,
       resolveIsBodyweight,
       resolveTracking,
@@ -2971,7 +2984,7 @@ const WorkoutDay = () => {
       ? `${pr.exerciseName} ×${pr.newValue}`
       : pr.type === 'duration'
         ? `${pr.exerciseName} ${fmtDuration(pr.newValue)}`
-        : `${pr.exerciseName} ${fmt(pr.newValue)}`);
+        : `${pr.exerciseName} ${pr.type === '1rm' ? t('pr.est1rmValue', { value: fmt(pr.newValue) }) : fmt(pr.newValue)}`);
     // Fala 2 (plan/summary.md par. 2.4-2.5): tonaż per ćwiczenie liczony RAZ —
     // zasila pasek rankingowy listy i split "Gdzie poszedł tonaż".
     const tonnageByExerciseId = new Map(summaryExercises.map((exercise) => {

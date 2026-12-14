@@ -33,10 +33,12 @@ export interface PrPushUser extends ReminderUser {
   preferences?: { unit?: string };
 }
 
+type TimedWorkout = EmailWorkout & { completedAt?: number; startedAt?: number };
+
 export interface PrPushDeps {
   getUser: (uid: string) => Promise<PrPushUser | null>;
-  /** Baseline PR: ukończone treningi usera sprzed daty (wzór sendWorkoutEmail). */
-  listBaselineWorkouts: (uid: string, beforeDate: string, limit: number) => Promise<EmailWorkout[]>;
+  /** Strona ukończonych treningów do daty sesji włącznie, malejąco po dacie i id. */
+  listBaselineWorkouts: (uid: string, through: string, limit: number, cursor?: { date: string; id: string }) => Promise<TimedWorkout[]>;
   /** Znacznik "push za ten trening wysłany". true = zajęty teraz, false = już był. */
   claimPrPush: (workoutId: string, uid: string) => Promise<boolean>;
   /** F6: masa ciała usera (pomiary z wagą) do normalizacji legacy bodyweight_loaded. */
@@ -103,7 +105,7 @@ export const buildPrPushMessage = (prs: EmailPR[], lang: Lang, unit: EmailUnit):
   };
 };
 
-export async function runPrPush(deps: PrPushDeps, workout: EmailWorkout): Promise<PrPushOutcome> {
+export async function runPrPush(deps: PrPushDeps, workout: TimedWorkout): Promise<PrPushOutcome> {
   if (!workout.completed) return { status: "skipped", reason: "not-completed" };
   if (!hasWorkingSets(workout)) return { status: "skipped", reason: "no-working-sets" };
 
@@ -112,7 +114,24 @@ export async function runPrPush(deps: PrPushDeps, workout: EmailWorkout): Promis
   if (user.notificationPrefs?.prPush === false) return { status: "skipped", reason: "prefs-off" };
   if (user.access?.enabled === false || user.status === "suspended") return { status: "skipped", reason: "access" };
 
-  const baseline = await deps.listBaselineWorkouts(workout.userId, workout.date, PR_BASELINE_LIMIT);
+  // 100 to rozmiar strony, nie horyzont rekordu. Przy niepełnej historii
+  // nie wysyłamy gratulacji. Zachowujemy twardą granicę kosztu na wywołanie.
+  const baseline: TimedWorkout[] = [];
+  const time = workout.completedAt ?? workout.startedAt;
+  let cursor: { date: string; id: string } | undefined;
+  for (let read = 0; read < 5000; read += PR_BASELINE_LIMIT) {
+    const page = await deps.listBaselineWorkouts(workout.userId, workout.date, PR_BASELINE_LIMIT, cursor);
+    for (const w of page) {
+      if (w.id === workout.id || w.date > workout.date) continue;
+      const previousTime = w.completedAt ?? w.startedAt;
+      if (w.date === workout.date && typeof time === "number" && typeof previousTime === "number" && previousTime >= time) continue;
+      baseline.push(w);
+    }
+    if (page.length < PR_BASELINE_LIMIT) break;
+    const last = page[page.length - 1];
+    if (read + page.length >= 5000 || last.id === cursor?.id) return { status: "no-prs" };
+    cursor = { date: last.date, id: last.id };
+  }
   // F6: pomiary czytamy tylko, gdy są serie bodyweight_loaded z kg > 0 (legacy MC albo dociążenie).
   const needsBodyWeight = !!deps.loadBodyWeightTimeline
     && [workout, ...baseline].some((w) => hasBodyweightLoadedWeight(w));
@@ -177,16 +196,17 @@ export const onWorkoutCompletedPrPush = onDocumentWritten(
         const snap = await db.collection("users").doc(uid).get();
         return snap.exists ? (snap.data() as PrPushUser) : null;
       },
-      listBaselineWorkouts: async (uid, beforeDate, limit) => {
+      listBaselineWorkouts: async (uid, through, limit, cursor) => {
         // Ten sam indeks co sendWorkoutEmail: workouts(userId, completed, date DESC).
-        const snap = await db.collection("workouts")
+        const history = db.collection("workouts")
           .where("userId", "==", uid)
           .where("completed", "==", true)
-          .where("date", "<", beforeDate)
+          .where("date", "<=", through)
           .orderBy("date", "desc")
-          .limit(limit)
-          .get();
-        return snap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as Omit<EmailWorkout, "id">) }));
+          .orderBy(admin.firestore.FieldPath.documentId(), "desc");
+        const snap = await (cursor ? history.startAfter(cursor.date, cursor.id) : history)
+          .limit(limit).get();
+        return snap.docs.map((doc) => ({ ...(doc.data() as Omit<TimedWorkout, "id">), id: doc.id }));
       },
       loadBodyWeightTimeline: async (uid) => {
         const snap = await db.collection("measurements").where("userId", "==", uid).get();

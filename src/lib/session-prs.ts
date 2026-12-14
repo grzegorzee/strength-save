@@ -22,7 +22,7 @@ export interface SessionPRContext {
 // Sesja porównuje się wyłącznie z tym, co było PRZED nią chronologicznie —
 // dzięki temu wynik nie zmienia się po dopisaniu późniejszych treningów
 // (remount tygodnie później daje te same PR-y co w momencie zakończenia).
-const isChronologicallyBefore = (w: WorkoutSession, current: WorkoutSession): boolean => {
+export const isChronologicallyBefore = (w: WorkoutSession, current: WorkoutSession): boolean => {
   if (w.date < current.date) return true;
   if (w.date > current.date) return false;
   const a = w.completedAt ?? w.startedAt;
@@ -39,10 +39,11 @@ export const computeSessionPRs = (ctx: SessionPRContext): PRComparison[] => {
   const previous = ctx.workouts.filter(w =>
     w.completed && w.id !== current.id && isChronologicallyBefore(w, current));
   const exerciseNames = new Map(ctx.dayExercises.map(e => [e.id, e.name]));
+  const snapshots = new Map(current.exercises.map(e => [e.exerciseId, e.name]));
   const bodyweightIds = new Set(
     ctx.dayExercises.filter(e => ctx.resolveIsBodyweight(e.name)).map(e => e.id));
   const newPRs = detectNewPRs(
-    { ...current, exercises: Object.entries(ctx.exerciseSets).map(([id, sets]) => ({ exerciseId: id, sets })) },
+    { ...current, exercises: Object.entries(ctx.exerciseSets).map(([id, sets]) => ({ exerciseId: id, name: snapshots.get(id), sets })) },
     previous,
     exerciseNames,
     bodyweightIds,
@@ -51,5 +52,8 @@ export const computeSessionPRs = (ctx: SessionPRContext): PRComparison[] => {
       bodyWeightKg: ctx.bodyWeightKg,
     },
   );
-  return filterPRsAgainstBackfill(newPRs, ctx.backfillWeightOf);
+  return filterPRsAgainstBackfill(newPRs, ctx.backfillWeightOf).map(pr => ({
+    ...pr,
+    exerciseName: exerciseNames.get(pr.exerciseId) || pr.exerciseName,
+  }));
 };

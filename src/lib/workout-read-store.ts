@@ -119,6 +119,8 @@ const readE2EMeasurements = (): BodyMeasurement[] => {
 };
 
 export interface WorkoutReadSnapshot {
+  recordCursor?: WorkoutHistoryCursor | null;
+  recordWindow?: WorkoutTier;
   workouts: WorkoutSession[];
   measurements: BodyMeasurement[];
   isLoaded: boolean;
@@ -370,7 +372,12 @@ const ensureWorkoutListener = (userId: string, entry: StoreEntry): void => {
 
   entry.unsubscribeWorkouts = onSnapshot(
     workoutsQuery,
+    // Również gdy serwer potwierdził identyczne dane z pamięci telefonu.
+    { includeMetadataChanges: true },
     (snapshot) => {
+      const last = snapshot.docs.at(-1);
+      const lastDate = last?.data().date;
+      const fullPage = snapshot.docs.length === workoutLimitForTier(tier);
       entry.baseWorkouts = snapshot.docs
         .map(workoutDoc => toWorkout(userId, workoutDoc.id, workoutDoc.data()))
         .filter((workout): workout is WorkoutSession => workout !== null);
@@ -378,6 +385,8 @@ const ensureWorkoutListener = (userId: string, entry: StoreEntry): void => {
         isLoaded: true,
         error: null,
         workoutsFromCache: snapshot.metadata.fromCache,
+        recordWindow: tier,
+        recordCursor: fullPage && last && typeof lastDate === 'string' ? { date: lastDate, id: last.id } : null,
       });
     },
     (err) => {

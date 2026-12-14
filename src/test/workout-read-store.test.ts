@@ -20,7 +20,8 @@ vi.mock('firebase/firestore', () => ({
   documentId: vi.fn(() => '__name__'),
   getDocs: vi.fn(async () => ({ docs: [] })),
   limit: vi.fn(() => 'limit'),
-  onSnapshot: vi.fn((query: unknown, onNext: SnapshotHandler, onError: ErrorHandler) => {
+  onSnapshot: vi.fn((query: unknown, ...args: unknown[]) => {
+    const [onNext, onError] = (typeof args[0] === 'function' ? args : args.slice(1)) as [SnapshotHandler, ErrorHandler];
     snapshotHandlers.push(onNext);
     errorHandlers.push(onError);
     return () => undefined;

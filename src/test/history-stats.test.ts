@@ -16,6 +16,17 @@ const session = (id: string, date: string, weight: number, durationSec?: number)
   }],
 });
 
+it('filtr ogranicza wiersze z odznaką, ale zachowuje rekordy z ukrytej części historii', () => {
+  const old = session('old', '2026-01-01', 120);
+  old.exercises[0].exerciseId = 'poprzedni-plan';
+  const meta = buildHistoryRowMeta([
+    old, session('start', '2026-03-01', 100), session('repeat', '2026-03-02', 105),
+    session('new', '2026-03-03', 125),
+  ], undefined, true, new Set(['repeat', 'new']));
+  expect(meta.get('repeat')?.prCount).toBe(0);
+  expect(meta.get('new')?.prCount).toBe(1);
+});
+
 describe('formatDurationCompact (Z80)', () => {
   it('formatuje sekundy do postaci 1h 12m / 43m', () => {
     expect(formatDurationCompact(4320)).toBe('1h 12m');

@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useState, useMemo } from 'react';
+import type { WorkoutSession } from '@/types';
+import { Suspense, useCallback, useEffect, useState, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -10,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useRecordHistory } from '@/hooks/useRecordHistory';
 import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
 import { useWorkoutRange } from '@/hooks/useWorkoutHistoryPage';
 import { useTrainingPlan } from '@/hooks/useTrainingPlan';
@@ -24,7 +26,7 @@ import {
 } from '@/lib/summary-utils';
 import { detectNewPRs } from '@/lib/pr-utils';
 import { formatLocalDate, parseLocalDate } from '@/lib/utils';
-import { trainingPlan as defaultPlanData } from '@/data/trainingPlan';
+import { isChronologicallyBefore } from '@/lib/session-prs';
 import { localizeExerciseName } from '@/data/exercise-i18n';
 import { countScheduledTrainingsInRange } from '@/lib/plan-schedule';
 import {
@@ -56,7 +58,8 @@ const StravaTab = lazyWithRetry(() => import('@/components/strava/StravaTab').th
 
 const SummaryTab = () => {
   const { uid, profile } = useCurrentUser();
-  const { workouts: liveWorkouts, measurements, measurementError, retryMeasurements, isLoaded: liveLoaded } = useFirebaseWorkouts(uid);
+  const reads = useFirebaseWorkouts(uid);
+  const { workouts: liveWorkouts, measurements, measurementError, retryMeasurements, isLoaded: liveLoaded } = reads;
   const { plan: trainingPlan, planStartDate } = useTrainingPlan(uid);
   const { cycles } = usePlanCycles(uid);
   const { toast } = useToast();
@@ -79,7 +82,6 @@ const SummaryTab = () => {
   );
   const bounds = periodWindow.bounds;
   const previousBounds = periodWindow.comparisonPrevious;
-  const boundsStartMs = bounds.start.getTime();
   const rangeFromDate = formatLocalDate(previousBounds.start);
   const rangeToDate = formatLocalDate(bounds.end);
   const { workouts: periodRangeWorkouts, isLoaded: rangeLoaded } = useWorkoutRange(uid, {
@@ -144,53 +146,23 @@ const SummaryTab = () => {
 
   const resolver = useMemo(() => buildWorkoutResolver(trainingPlan, cycles, lang), [trainingPlan, cycles, lang]);
 
-  const periodPRs = useMemo(() => {
-    // Nazwy ze wszystkich wykonanych ćwiczeń (snapshot/cykl/plan), nie tylko z aktualnego planu.
-    const allNames = new Map<string, string>();
-    workouts.forEach(w => w.exercises.forEach(ex => {
-      if (!allNames.has(ex.exerciseId)) allNames.set(ex.exerciseId, resolver.resolveExerciseName(w, ex.exerciseId));
-    }));
-    const allPRs: Array<{ exerciseName: string; type: string }> = [];
-    const historicalWorkouts = workouts.filter(w => w.completed && parseLocalDate(w.date).getTime() < boundsStartMs);
+  const records = useRecordHistory(uid, reads, resolver);
+  const recordsFor = useCallback((session: WorkoutSession) => {
+    if (!records.ready) return [];
+    const previous = records.sessions.filter(w => w.completed && w.id !== session.id && isChronologicallyBefore(w, session));
+    const names = new Map(session.exercises.map(ex => [ex.exerciseId, resolver.resolveCanonicalExerciseName(session, ex.exerciseId)]));
+    return detectNewPRs(session, previous, names);
+  }, [records.ready, records.sessions, resolver]);
+  const periodPRs = useMemo(() => currentWorkouts.flatMap(recordsFor), [currentWorkouts, recordsFor]);
 
-    currentWorkouts.forEach(cw => {
-      const prs = detectNewPRs(cw, historicalWorkouts, allNames);
-      prs.forEach(pr => allPRs.push({ exerciseName: pr.exerciseName, type: pr.type }));
-    });
-
-    return allPRs;
-  }, [boundsStartMs, currentWorkouts, resolver, workouts]);
-
-  // FIX-B T5: ostatni PR przeniesiony z Dashboardu 1:1 (memo + formatPRDate).
   const latestPR = useMemo(() => {
-    const allNames = new Map<string, string>([
-      ...defaultPlanData.flatMap(d => d.exercises.map(e => [e.id, e.name] as [string, string])),
-      ...trainingPlan.flatMap(d => d.exercises.map(e => [e.id, e.name] as [string, string])),
-    ]);
-    const completedSorted = workouts
-      .filter(w => w.completed)
-      .sort((a, b) => parseLocalDate(b.date).getTime() - parseLocalDate(a.date).getTime());
-
-    let checked = 0;
-    for (const workout of completedSorted) {
-      if (checked >= 10) break;
-      checked++;
-      const olderWorkouts = completedSorted.filter(
-        w => w.id !== workout.id && parseLocalDate(w.date) < parseLocalDate(workout.date),
-      );
-      if (olderWorkouts.length === 0) continue;
-      const prs = detectNewPRs(workout, olderWorkouts, allNames);
-      if (prs.length > 0) {
-        return {
-          exerciseName: prs[0].exerciseName,
-          value: prs[0].newValue,
-          type: prs[0].type,
-          date: workout.date,
-        };
-      }
+    const recent = [...workouts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
+    for (const workout of recent) {
+      const [pr] = recordsFor(workout);
+      if (pr) return { ...pr, value: pr.newValue, date: workout.date };
     }
     return null;
-  }, [workouts, trainingPlan]);
+  }, [workouts, recordsFor]);
 
   const formatPRDate = (dateStr: string) => {
     const d = parseLocalDate(dateStr);
@@ -417,7 +389,7 @@ const SummaryTab = () => {
                 <div>
                   <p className="font-medium text-sm">{t('dash.lastPR')}</p>
                   <p className="text-xs text-muted-foreground">
-                    {localizeExerciseName(latestPR.exerciseName, lang)} · <span className="font-heading font-semibold text-foreground">{fmt(latestPR.value)}</span>
+                    {localizeExerciseName(latestPR.exerciseName, lang)} · <span className="font-heading font-semibold text-foreground">{latestPR.type === '1rm' ? t('pr.est1rmValue', { value: fmt(latestPR.value) }) : fmt(latestPR.value)}</span>
                     {' '}
                     <span className="text-muted-foreground">({formatPRDate(latestPR.date)})</span>
                   </p>
@@ -455,7 +427,7 @@ const SummaryTab = () => {
           <CardContent>
             <div className="flex flex-wrap gap-2">
               {periodPRs.map((pr, i) => (
-                <Badge key={i} className="gap-1 bg-fitness-warning/10 text-fitness-warning border-fitness-warning/30"><Trophy className="h-3 w-3" aria-hidden /> {pr.exerciseName}</Badge>
+                <Badge key={i} className="gap-1 bg-fitness-warning/10 text-fitness-warning border-fitness-warning/30"><Trophy className="h-3 w-3" aria-hidden /> {localizeExerciseName(pr.exerciseName, lang)}{pr.type === '1rm' ? ' · ' + t('analytics.est1rm') : ''}</Badge>
               ))}
             </div>
           </CardContent>

@@ -58,9 +58,13 @@ interface ExerciseStats {
 const workingSets = (ex: EmailExercise) =>
   (ex.sets ?? []).filter((s) => s.completed && !s.isWarmup);
 
-/** Match jak matchesExerciseEntry: po exerciseId albo po nazwie (ad-hoc). */
-const matchesExercise = (ex: EmailExercise, exerciseId: string, name?: string): boolean =>
-  ex.exerciseId === exerciseId || (!!name && !!ex.name && ex.name === name);
+// Ten sam ruch w innym planie może mieć inny identyfikator, a ta sama
+// pozycja w nowym planie może już zawierać inne ćwiczenie.
+const key = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+const matchesExercise = (ex: EmailExercise, exerciseId: string, name?: string): boolean => {
+  if (!name?.trim() || !ex.name?.trim()) return ex.exerciseId === exerciseId;
+  return key(name) === key(ex.name) || EXERCISE_NAME_EN[ex.name] === name || EXERCISE_NAME_EN[name] === ex.name;
+};
 
 const historicalStats = (earlier: EmailWorkout[], exerciseId: string, name?: string): ExerciseStats => {
   const stats: ExerciseStats = { hasAny: false, maxWeight: 0, repsAtMaxWeight: 0, maxReps: 0, bestE1RM: 0 };

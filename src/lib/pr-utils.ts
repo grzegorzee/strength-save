@@ -1,7 +1,17 @@
 import type { SetData, WorkoutSession } from '@/types';
-import { matchesExerciseEntry } from '@/lib/adhoc-workout';
 import type { TrackingType } from '@/lib/set-tracking';
 import { workoutExercises, exerciseSets } from '@/lib/summary-utils';
+
+// ID identyfikuje pozycję planu. Rekord należy do ćwiczenia, także po
+// przeniesieniu na inny dzień lub do innego planu. Nie łączymy wariantów.
+export const recordNameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+export const matchesRecord = (
+  entry: { exerciseId: string; name?: string }, exerciseId: string, name?: string,
+) => {
+  if (!name?.trim() || !entry.name?.trim()) return entry.exerciseId === exerciseId;
+  return entry.name === name || recordNameKey(entry.name) === recordNameKey(name);
+};
 
 // Epley formula: 1RM = weight × (1 + reps / 30)
 export const calculate1RM = (weight: number, reps: number): number => {
@@ -34,7 +44,7 @@ export const getExerciseBest1RM = (
   workouts.forEach(w => {
     if (!w.completed) return;
     workoutExercises(w).forEach(ex => {
-      if (!matchesExerciseEntry(ex, exerciseId, exerciseName)) return;
+      if (!matchesRecord(ex, exerciseId, exerciseName)) return;
       exerciseSets(ex).forEach(set => {
         if (!set.completed || set.isWarmup || set.weight <= 0) return;
         if (set.weight > maxWeight) maxWeight = set.weight;
@@ -61,7 +71,7 @@ export const getExerciseBestReps = (
   workouts.forEach(w => {
     if (!w.completed) return;
     workoutExercises(w).forEach(ex => {
-      if (!matchesExerciseEntry(ex, exerciseId, exerciseName)) return;
+      if (!matchesRecord(ex, exerciseId, exerciseName)) return;
       exerciseSets(ex).forEach(set => {
         if (!set.completed || set.isWarmup) return;
         if (set.reps > maxReps) maxReps = set.reps;
@@ -83,7 +93,7 @@ export const getExerciseBestDuration = (
   workouts.forEach(w => {
     if (!w.completed) return;
     workoutExercises(w).forEach(ex => {
-      if (!matchesExerciseEntry(ex, exerciseId, exerciseName)) return;
+      if (!matchesRecord(ex, exerciseId, exerciseName)) return;
       exerciseSets(ex).forEach(set => {
         if (!set.completed || set.isWarmup) return;
         if ((set.durationSec ?? 0) > best) best = set.durationSec!;
@@ -103,7 +113,7 @@ export const getExerciseBestWeightDistance = (
   workouts.forEach(w => {
     if (!w.completed) return;
     workoutExercises(w).forEach(ex => {
-      if (!matchesExerciseEntry(ex, exerciseId, exerciseName)) return;
+      if (!matchesRecord(ex, exerciseId, exerciseName)) return;
       exerciseSets(ex).forEach(set => {
         if (!set.completed || set.isWarmup) return;
         const score = (set.weight || 0) * (set.distanceM ?? 0);
@@ -130,7 +140,7 @@ export const getExerciseBestEffectiveLoad = (
   workouts.forEach(w => {
     if (!w.completed) return;
     workoutExercises(w).forEach(ex => {
-      if (!matchesExerciseEntry(ex, exerciseId, exerciseName)) return;
+      if (!matchesRecord(ex, exerciseId, exerciseName)) return;
       exerciseSets(ex).forEach(set => {
         if (!set.completed || set.isWarmup || set.reps <= 0) return;
         const effectiveLoad = Math.max(0, bodyWeightKg - (set.assistWeight ?? 0));
@@ -158,7 +168,7 @@ export const getExerciseBestBodyweightLoad = (
   workouts.forEach(w => {
     if (!w.completed) return;
     workoutExercises(w).forEach(ex => {
-      if (!matchesExerciseEntry(ex, exerciseId, exerciseName)) return;
+      if (!matchesRecord(ex, exerciseId, exerciseName)) return;
       exerciseSets(ex).forEach(set => {
         if (!set.completed || set.isWarmup || set.reps <= 0) return;
         const load = Math.max(0, set.weight || 0);
@@ -227,7 +237,7 @@ export const detectNewPRs = (
   workoutExercises(currentWorkout).forEach(ex => {
     // Realna nazwa (mapa planu albo snapshot sesji) — bez fallbacku do id,
     // żeby match po nazwie (spec C5, sesje ad-hoc) nie dostał sztucznej wartości.
-    const snapshotName = exerciseNames.get(ex.exerciseId) || ex.name || undefined;
+    const snapshotName = ex.name || exerciseNames.get(ex.exerciseId) || undefined;
     const name = snapshotName || ex.exerciseId;
     const tracking = options?.trackingByExerciseId?.get(ex.exerciseId);
 

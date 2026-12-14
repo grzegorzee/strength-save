@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { History, Dumbbell, Sparkles, TriangleAlert, RefreshCw, Loader2, CalendarX2, Camera, RotateCcw } from 'lucide-react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -17,6 +17,8 @@ import type { PlanCycle } from '@/types/cycles';
 import { buildActiveCyclePreview, buildCycleComparison, buildCycleRecommendation, withLiveCompletedStats } from '@/lib/cycle-insights';
 import { buildPlanNextStep } from '@/lib/plan-next-step';
 import { PlanNextStepCard } from '@/components/PlanNextStepCard';
+import { useRecordHistory } from '@/hooks/useRecordHistory';
+import { buildWorkoutResolver } from '@/lib/exercise-name-resolver';
 import { usePlanEnd } from '@/hooks/usePlanEnd';
 import { repeatPlanSource, runCycleAutoRepair, startCycleWithPlan } from '@/lib/cycle-actions';
 import { buildPlanEventEmitter } from '@/lib/user-events';
@@ -37,14 +39,17 @@ const Cycles = () => {
   const { unit, toDisplay } = useUnit();
   const { uid, canUseBodyPhotos } = useCurrentUser();
   const { cycles, isLoaded, hasServerSnapshot: cyclesFromServer, createActiveCycle, deleteCycle, archiveCurrentPlan } = usePlanCycles(uid);
-  const { workouts, backfillHistoricalWorkouts } = useFirebaseWorkouts(uid, { measurements: 'none' });
+  const reads = useFirebaseWorkouts(uid, { measurements: 'none' });
+  const { backfillHistoricalWorkouts } = reads;
   const { toast } = useToast();
   const { plan: trainingPlan, planStartDate, currentWeek, planDurationWeeks, weeksRemaining, isPlanExpired, savePlan, planStatus, setPlanStatus, scheduleOverrides } = useTrainingPlan(uid);
+  const resolver = useMemo(() => buildWorkoutResolver(trainingPlan, cycles, lang), [trainingPlan, cycles, lang]);
+  const { sessions: workouts, ready: recordsReady } = useRecordHistory(uid, reads, resolver);
   const [selectedCycle, setSelectedCycle] = useState<PlanCycle | null>(null);
   const [isRepeating, setIsRepeating] = useState(false);
   const { askToEnd, isEndingPlan, endPlanDialog, canClosePlan } = usePlanEnd({
     uid, currentPlan: trainingPlan, planStartDate, planDurationWeeks, workouts,
-    archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus,
+    archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus, recordsReady,
   });
   const [resetOpen, setResetOpen] = useState(false);
   const [isResettingOnboarding, setIsResettingOnboarding] = useState(false);
