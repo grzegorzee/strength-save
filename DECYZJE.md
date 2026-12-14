@@ -11,6 +11,17 @@
 
 ## DECYZJE
 
+### 2026-12-14: wydanie 1.1.2 (zakończenie planu w dowolnym tygodniu, PR all-time, poziom na iOS)
+
+Wydanie trzech poprawek z prośby właściciela („zrób poprawki i od razu wdrążaj na mobile”) z commita `df6d2d76`, w kolejności backend-first:
+- **Zakończenie planu i wybór nowego (`75f407d6`):** w zakładce Plan → „Zarządzaj planem” dodano „Zakończ i wybierz nowy” oraz „Zakończ plan” z potwierdzeniem i blokadą przy aktywnym szkicu treningu.
+- **PR all-time między planami (`8690636f`, `df6d2d76`):** porównywanie po kanonicznej nazwie ćwiczenia z doczytywaniem historii poza oknem listenera (`useRecordHistory`, `email-prs`, `pr-push`), jawne rozróżnienie rekordu ciężaru i `1RM PR`, poprawka `FieldPath.documentId()` z `firebase-admin/firestore` w `pr-push.ts` oraz gotowość krótkiej historii z cache offline (`useRecordHistory`).
+- **Poziom paska natywnego iOS i stabilizacja onboardingu (`90b13650`, `df6d2d76`):** zakotwiczenie `actionButton` więzami AutoLayout w `NativeTabBarPlugin.swift` (przycisk „Trening” nie wchodzi już na pole kg po obrocie do poziomu) oraz strażnik `mountedRef` przy nawigacji kończącej `Onboarding.tsx`.
+- **Functions i Web:** `firebase deploy --only functions --project fittracker-workouts` zakończone (`onWorkoutCompletedPrPush`, `emailWorkoutSummary`, `emailWorkoutHistory` zaktualizowane); `npm run deploy` → `https://app.strengthsave.app/` serwuje `index-Tzp-Jag_.js`.
+- **Android 1.1.2 (62):** AAB 19 371 244 B, sha `ae0012b0…98a529`, podpis certyfikatem uploadu, zgodność 254 zasobów z `dist`, wyrównanie 16 KB; `internal` `completed` po odczycie, promocja `production` `1.1.1 (61)` → `1.1.2 (62)` `completed` (publikacja po recenzji Google). Dowody: `release/android/production-2026-12-14-62/`.
+- **iOS 1.1.2 (158):** po instalacji platformy `watchOS 26.5 (23T570)` zarchiwizowano i zweryfikowano IPA 25 905 426 B, sha `166b22d4…22bc47` (254 zasoby równe `dist`, podpis, `App` + `StrengthWatch` + `StrengthWatchWidgets`). `UPLOAD SUCCEEDED`, build `158` `VALID`. TestFlight: w obu grupach (`IN_BETA_TESTING` od razu dla wewnętrznej, zewnętrzna `WAITING_FOR_BETA_REVIEW`). App Store: wersja `1.1.2`, notatki do recenzji (`release/ios/review-notes-1.1.2.txt`), zgłoszenie `WAITING_FOR_REVIEW` (`AFTER_APPROVAL`). Dowody: `release/ios/testflight-158.json`, `release/ios/appstore-1.1.2-158.json`.
+- **Weryfikacja:** `npm run typecheck`, `npm run lint`, Vitest aplikacji i Functions, `npm run build`, `check:bundle-budget`, wszystkie 35 testów `e2e:emulator` zielone; z 462 mock-e2e przy 3 równoległych workerach 459 przeszły od razu, a powtórzone 3 pliki (41 testów) przeszły pojedynczo w 100%; symulator iOS (iPhone 17 Pro, pion + oba poziomy + powrót + dotyk) i emulator Android obejrzane. Niesprawdzone: fizyczny iPhone z iOS 27 i fizyczny Android.
+
 ### 2026-12-04: wydanie 1.1.1 (web, Android 61 w produkcji Google Play, iOS 157 w TestFlight i w kolejce App Review)
 
 Wydanie zmian z wpisu niżej, na stałej zgodzie właściciela („puszczaj od razu na proda na

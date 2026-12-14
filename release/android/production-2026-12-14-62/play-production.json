@@ -1,0 +1,25 @@
+{
+  "committed_at": "2026-12-14T11:02:25.386549+00:00",
+  "track": {
+    "track": "production",
+    "releases": [
+      {
+        "name": "1.1.2 (62)",
+        "versionCodes": [
+          "62"
+        ],
+        "releaseNotes": [
+          {
+            "language": "pl-PL",
+            "text": "Co nowego w 1.1.2:\n• W Planie otwórz „Zarządzaj planem”, żeby zakończyć obecny plan w dowolnym tygodniu i wybrać nowy. Historia treningów zostaje.\n• Rekord ciężaru uwzględnia wcześniejsze plany i szybkie treningi. Osobno oznaczamy rekord szacowanego 1RM."
+          },
+          {
+            "language": "en-US",
+            "text": "What's new in 1.1.2:\n• Open Manage plan in Plan to end your current program in any week and choose another. Your workout history stays with you.\n• Weight records include previous programs and quick workouts. Estimated one-rep max records are labelled separately."
+          }
+        ],
+        "status": "completed"
+      }
+    ]
+  }
+}

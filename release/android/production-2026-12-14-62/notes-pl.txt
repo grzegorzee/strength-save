@@ -1,0 +1,3 @@
+Co nowego w 1.1.2:
+• W Planie otwórz „Zarządzaj planem”, żeby zakończyć obecny plan w dowolnym tygodniu i wybrać nowy. Historia treningów zostaje.
+• Rekord ciężaru uwzględnia wcześniejsze plany i szybkie treningi. Osobno oznaczamy rekord szacowanego 1RM.

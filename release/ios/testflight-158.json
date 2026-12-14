@@ -1,0 +1,24 @@
+{
+  "verified_at": "2026-12-14T11:17:07+00:00",
+  "source_commit": "df6d2d76a7bae490fdb7f7c4b4b743d002cc3189",
+  "artifact": {
+    "path": "/Users/grzegorzjasionowicz/OpenBot/Agents/agent-1d9d18d7-f3fc-48b3-b355-0040a7227939/plan-pr-1214/export/App.ipa",
+    "bytes": 25905426,
+    "sha256": "166b22d445a2ef3565af8ffa25fdec593c5f80b54bce3051867cf681b922bc47",
+    "version": "1.1.2",
+    "build": 158
+  },
+  "store_verification": {
+    "processingState": "VALID",
+    "buildId": "2dbf2472",
+    "betaReviewState": "WAITING_FOR_REVIEW",
+    "internalBuildState": "IN_BETA_TESTING",
+    "externalBuildState": "WAITING_FOR_BETA_REVIEW",
+    "internalGroupHasBuild": true,
+    "externalGroupHasBuild": true
+  },
+  "upload": {
+    "result": "UPLOAD SUCCEEDED with no errors, 1 warning (Delivery UUID: 2dbf2472-dc6d-48ca-8f95-800ed4d12eba; altool --wait exited after JSON serialization bug post-upload, build confirmed VALID in App Store Connect)",
+    "at": "2026-12-14T12:11:59+01:00"
+  }
+}

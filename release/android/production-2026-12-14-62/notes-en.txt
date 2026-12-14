@@ -1,0 +1,3 @@
+What's new in 1.1.2:
+• Open Manage plan in Plan to end your current program in any week and choose another. Your workout history stays with you.
+• Weight records include previous programs and quick workouts. Estimated one-rep max records are labelled separately.
