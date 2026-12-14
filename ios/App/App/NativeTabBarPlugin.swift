@@ -240,6 +240,7 @@ private final class PassthroughTabBar: UITabBar {
     private(set) var actionIndex: Int?
     private var actionTitle: String?
     private var actionButton: UIButton?
+    private var placement: (x: NSLayoutConstraint, y: NSLayoutConstraint, size: NSLayoutConstraint, square: NSLayoutConstraint)?
     private var actionArea: CGRect = .null
     private var onAction: (() -> Void)?
 
@@ -271,7 +272,7 @@ private final class PassthroughTabBar: UITabBar {
         actionTitle = nil
         onAction = nil
         actionArea = .null
-        actionButton?.removeFromSuperview()
+        detachActionButton()
         actionButton = nil
     }
 
@@ -292,13 +293,31 @@ private final class PassthroughTabBar: UITabBar {
     }
 
     private func attachActionButton() {
-        guard let button = actionButton, let host = superview else { return }
-        if button.superview !== host { host.insertSubview(button, aboveSubview: self) }
+        guard let button = actionButton, let host = superview, button.superview !== host else { return }
+        detachActionButton()
+        button.translatesAutoresizingMaskIntoConstraints = false
+        host.insertSubview(button, aboveSubview: self)
+        // Po obrocie UIKit potrafi przesunąć cały pasek już po layoutSubviews.
+        // Wiążemy koło z paskiem, a nie z pozycją ekranu z poprzedniej klatki.
+        let x = button.centerXAnchor.constraint(equalTo: leftAnchor)
+        let y = button.centerYAnchor.constraint(equalTo: topAnchor)
+        let size = button.widthAnchor.constraint(equalToConstant: Self.knobSize)
+        let square = button.heightAnchor.constraint(equalTo: button.widthAnchor)
+        placement = (x, y, size, square)
+        NSLayoutConstraint.activate([x, y, size, square])
+    }
+
+    private func detachActionButton() {
+        if let placement {
+            NSLayoutConstraint.deactivate([placement.x, placement.y, placement.size, placement.square])
+        }
+        placement = nil
+        actionButton?.removeFromSuperview()
     }
 
     override func didMoveToSuperview() {
         super.didMoveToSuperview()
-        if superview == nil { actionButton?.removeFromSuperview() } else { attachActionButton() }
+        if superview == nil { detachActionButton() } else { attachActionButton() }
     }
 
     // Widoczna tafla: wszystko, co pasek rysuje sam.
@@ -310,7 +329,7 @@ private final class PassthroughTabBar: UITabBar {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let button = actionButton, let host = superview, let index = actionIndex,
+        guard let placement, let index = actionIndex,
               let items = items, index < items.count else { return }
         // Telefon poziomo: pasek stawia podpis obok ikony, czyli dokładnie tam,
         // gdzie stoi koło. Podpis wtedy znika (czytnik ekranu dalej czyta
@@ -326,8 +345,12 @@ private final class PassthroughTabBar: UITabBar {
         let centerX = (column.minX + column.maxX) / 2
         let size = inline ? min(Self.knobSize, platter.height - Self.inlineInset * 2) : Self.knobSize
         let top = inline ? platter.midY - size / 2 : platter.minY - Self.knobOverhang
-        button.bounds = CGRect(x: 0, y: 0, width: size, height: size)
-        button.center = convert(CGPoint(x: centerX, y: top + size / 2), to: host)
+        guard size > 0 else { return }
+        let x = centerX - bounds.minX
+        let y = top + size / 2 - bounds.minY
+        if placement.x.constant != x { placement.x.constant = x }
+        if placement.y.constant != y { placement.y.constant = y }
+        if placement.size.constant != size { placement.size.constant = size }
         let areaTop = min(top, platter.minY)
         actionArea = CGRect(x: column.minX, y: areaTop, width: column.maxX - column.minX, height: platter.maxY - areaTop)
     }
