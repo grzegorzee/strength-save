@@ -65,8 +65,8 @@ const ALLOWED_LOGIC_CALLS: Record<string, number> = {
   // logika, nie etykieta: okna aktywnosci, granice planu, autokoniec
   // (WP-F X35a: prestart przeniesiony do lib/plan-prestart.ts)
   'src/pages/Dashboard.tsx': 2,
-  // logika, nie etykieta: zakresy dat, poprzednia sesja, klucze miesiecy
-  'src/pages/Analytics.tsx': 8,
+  // logika, nie etykieta: start planu i klucze miesięcy. Kolejność PR ustala session-prs.
+  'src/pages/Analytics.tsx': 3,
   // logika, nie etykieta: markery kalendarza, start tygodnia, daty treningow
   'src/pages/TrainingPlan.tsx': 6,
 };
