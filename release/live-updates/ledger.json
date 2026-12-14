@@ -368,6 +368,54 @@
           "kind": "promote"
         }
       ]
+    },
+    {
+      "bundleId": "1.1.2-ota.1",
+      "nativeVersion": "1.1.2",
+      "otaNumber": 1,
+      "sha256": "56a53cffb21adbb3cda2562cf068dff67e89a9de498d0439863c95e1b421d0b4",
+      "size": 6525348,
+      "signature": "c+XuXOOkpXEduVtZ9auFa4DYrk1+IqydV3AI8l57O+U6A0cz5LG+w2WVssbcE7xnLMw4h5MWbGTXBSze3x27mIOFNXb0Tv45umRTB5yATPe4kyqYvdWjtjBLW0wr2fosOGO1I3zqGYWC+8Am/inztr6siln/sS9fkBIfNcww4uZNe8/TcE4sQKQBv9h0M3ymK1eNykIHXkVOtXk1ZWP0SKY3paVsFoNsq0BRbAXzCRLFy0vF9riTfYq0LMFZZkF6y/2RtgSGtPCJCqznzVk6GBFVpnnLAZ66/PlL5uEi+kmS6Ve4H5rTG3gKcb+yTt/369H+9Rc7On51If5b/TzaCA==",
+      "sourceCommit": "f24588d261ad391dcd9fdcf90756471a703e98c0",
+      "builtAt": "2026-12-14T13:06:24.747Z",
+      "nativeFingerprints": {
+        "ios": "6b2316ee1ed5703901a7c6ec04be30dbf94b70f3e2e7482a968a5a3063f45aa4",
+        "android": "791090f6b3a102dbb2e3fe31d1364c2d54464661d3af25fbdd5e9af738493aee"
+      },
+      "published": [
+        {
+          "channel": "internal",
+          "platform": "ios",
+          "sequence": 1,
+          "rolloutPercent": 100,
+          "at": "2026-12-14T13:06:10.672Z",
+          "kind": "publish"
+        },
+        {
+          "channel": "internal",
+          "platform": "android",
+          "sequence": 1,
+          "rolloutPercent": 100,
+          "at": "2026-12-14T13:06:10.888Z",
+          "kind": "publish"
+        },
+        {
+          "channel": "production",
+          "platform": "ios",
+          "sequence": 1,
+          "rolloutPercent": 100,
+          "at": "2026-12-14T13:06:33.319Z",
+          "kind": "promote"
+        },
+        {
+          "channel": "production",
+          "platform": "android",
+          "sequence": 1,
+          "rolloutPercent": 100,
+          "at": "2026-12-14T13:06:35.392Z",
+          "kind": "promote"
+        }
+      ]
     }
   ],
   "events": [
@@ -482,6 +530,22 @@
       "sequence": 7,
       "target": "1.0.3-ota.7",
       "at": "2026-12-03T16:06:30.073Z"
+    },
+    {
+      "kind": "promote",
+      "channel": "production",
+      "platform": "ios",
+      "sequence": 1,
+      "target": "1.1.2-ota.1",
+      "at": "2026-12-14T13:06:33.319Z"
+    },
+    {
+      "kind": "promote",
+      "channel": "production",
+      "platform": "android",
+      "sequence": 1,
+      "target": "1.1.2-ota.1",
+      "at": "2026-12-14T13:06:35.392Z"
     }
   ]
 }
