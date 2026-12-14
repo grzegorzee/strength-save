@@ -1,4 +1,5 @@
 import { exerciseLibrary } from './exerciseLibrary';
+import { V_TAPER_NOTES } from './plan-template-notes';
 import type { TrainingDay, Exercise } from './trainingPlan';
 import { scoreTemplates, selectTemplatesForDays } from '@/lib/plan-recommendation';
 import type { PlanEquipment } from '@/lib/plan-equipment';
@@ -35,7 +36,9 @@ let exerciseCounter = 0;
 const ex = (
   name: string,
   sets: string,
-  opts?: { superset?: string },
+  // note: wskazówka szablonu (RIR, przerwa, ustawienie) przed instrukcją z biblioteki;
+  // wersja EN w PLAN_NOTE_EN (data/exercise-i18n), kluczem jest treść PL.
+  opts?: { superset?: string; note?: string },
 ): Exercise => {
   const lib = exerciseLibrary.find((e) => e.name === name);
   if (!lib && typeof console !== 'undefined') {
@@ -47,11 +50,20 @@ const ex = (
     id: `tpl-ex-${exerciseCounter}`,
     name,
     sets,
-    instructions: lib?.instructions ?? [],
+    instructions: [
+      ...(opts?.note ? [{ title: 'Wskazówka', content: opts.note }] : []),
+      ...(lib?.instructions ?? []),
+    ],
     ...(lib?.videoUrl ? { videoUrl: lib.videoUrl } : {}),
     ...(opts?.superset ? { isSuperset: true, supersetGroup: opts.superset } : {}),
   };
 };
+
+// Wskazówki planu "FBW Sylwetka V" (tpl-v-taper-3): w szablonie treść PL,
+// EN podmienia localizeExerciseInstruction (pary PL/EN w data/plan-template-notes).
+const VT_NOTE = Object.fromEntries(
+  Object.entries(V_TAPER_NOTES).map(([key, note]) => [key, note.pl]),
+) as Record<keyof typeof V_TAPER_NOTES, string>;
 
 const day = (
   id: string,
@@ -1890,6 +1902,47 @@ export const planTemplates: PlanTemplate[] = [
         ex('Wiosłowanie hantlami na ławce (przodem)', '3 x 10-12'),
         ex('Odwrotne rozpiętki (Tył barku)', '3 x 12-15'),
         ex('Dead Bug (Robak - Brzuch)', '3 x 8/strona'),
+      ]),
+    ],
+  },
+  // 2026-12-14: sylwetka V (zamówienie właściciela): boczny akton barku w każdym
+  // treningu (12 serii/tydz.), górna klatka ze skosu 30° (14 serii), dolny brzuch
+  // z podwinięciem miednicy, przysiad i martwy ciąg zostają. Dobór ćwiczeń z badań
+  // (DECYZJE.md 2026-12-14). Na końcu katalogu: przy remisie nie zabiera rekomendacji.
+  {
+    id: 'tpl-v-taper-3',
+    name: 'V-Taper FBW',
+    description: 'Trzy treningi całego ciała pod sylwetkę V: najpierw szerokie barki, górna klatka i dół brzucha, a przysiad i martwy ciąg zostają w planie. Ćwiczenia dobrane na podstawie badań. Duże ćwiczenia w 4-10 powtórzeniach, wznosy bokiem w 12-20 trzy razy w tygodniu, brzuch z podwijaniem miednicy.',
+    goal: 'muscle',
+    objective: 'build_muscle',
+    level: 'intermediate',
+    equipment: 'gym',
+    daysPerWeek: 3,
+    durationWeeks: 12,
+    days: [
+      day('day-1', 'Poniedziałek', 'monday', 'Klatka + Przysiad', [
+        ex('Wyciskanie sztangi na skosie', '4 x 6-10', { note: VT_NOTE.inclineBarbell }),
+        ex('Przysiad ze sztangą (High Bar)', '3 x 5-8', { note: VT_NOTE.squat }),
+        ex('Ściąganie drążka (Szeroki nachwyt)', '4 x 8-12', { note: VT_NOTE.pulldown }),
+        ex('Wznosy bokiem na wyciągu', '4 x 12-20', { superset: 'A', note: VT_NOTE.cableLateral }),
+        ex('Unoszenie kolan w zwisie', '3 x 10-15', { superset: 'A', note: VT_NOTE.kneeRaise }),
+      ]),
+      day('day-2', 'Środa', 'wednesday', 'Barki + Plecy', [
+        ex('Martwy ciąg klasyczny', '3 x 4-6', { note: VT_NOTE.deadlift }),
+        ex('Wyciskanie sztangi na ławce płaskiej', '3 x 6-8', { note: VT_NOTE.benchPress }),
+        ex('Wyciskanie hantli nad głowę stojąc', '3 x 8-10', { note: VT_NOTE.standingPress }),
+        ex('Wiosłowanie na lince siedząc', '3 x 10-12', { note: VT_NOTE.cableRow }),
+        ex('Wznosy bokiem (Lateral Raise)', '4 x 12-20', { superset: 'A', note: VT_NOTE.dumbbellLateral }),
+        ex('Odwrotne rozpiętki na maszynie (Reverse Pec Deck)', '3 x 15-20', { superset: 'A', note: VT_NOTE.reversePecDeck }),
+        ex('Reverse Crunch na ławce', '3 x 10-15', { note: VT_NOTE.reverseCrunch }),
+      ]),
+      day('day-3', 'Piątek', 'friday', 'Klatka + Barki', [
+        ex('Wyciskanie hantli (Lekki skos)', '4 x 8-12', { note: VT_NOTE.inclineDumbbell }),
+        ex('Wykroki bułgarskie', '3 x 8-10/noga', { note: VT_NOTE.bulgarian }),
+        ex('Podciąganie na drążku', '3 x 5-8', { note: VT_NOTE.pullUp }),
+        ex('Pompki', '3 x 10-20', { note: VT_NOTE.pushUp }),
+        ex('Wznosy bokiem na wyciągu', '4 x 12-20', { superset: 'A', note: VT_NOTE.cableLateral }),
+        ex('Ab Rollout', '3 x 8-12', { superset: 'A', note: VT_NOTE.rollout }),
       ]),
     ],
   },

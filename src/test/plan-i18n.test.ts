@@ -10,7 +10,7 @@ describe('opisy i nazwy gotowych planów po EN (Z164)', () => {
     // Kontrakt dla szablonów T6. Znany dług sprzed T6 (poza zakresem, zgłoszony):
     // RZA "tył uda + barki", 531-bbb "... + objętość", nsuns "Martwy ciąg", "wąsko".
     const T6_IDS = new Set(planTemplates.slice(planTemplates.findIndex((t) => t.id === 'tpl-fatloss-3')).map((t) => t.id));
-    expect(T6_IDS.size).toBe(18); // 16 planów T6 + plan bez sprzętu T6b + tpl-back-glutes-3
+    expect(T6_IDS.size).toBe(19); // 16 planów T6 + plan bez sprzętu T6b + tpl-back-glutes-3 + tpl-v-taper-3
     for (const tpl of planTemplates.filter((t) => T6_IDS.has(t.id))) {
       for (const d of tpl.days) expect(localizeFocus(d.focus ?? '', 'en'), `${tpl.id} ${d.id}: ${d.focus}`).not.toMatch(polish);
     }
@@ -68,6 +68,8 @@ describe('nazwy i opisy planów bez cudzych marek (2026-09-29)', () => {
       'tpl-bodyweight-home-3',
       // 2026-10-24: plecy + pośladki (3 dni, początkujący, siłownia).
       'tpl-back-glutes-3',
+      // 2026-12-14: sylwetka V (3 dni, średniozaawansowany, siłownia).
+      'tpl-v-taper-3',
     ]);
   });
 

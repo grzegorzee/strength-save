@@ -203,6 +203,7 @@ const PLAN_TEMPLATE_HERO_ALIAS: Record<string, string> = {
   'tpl-travel-2': 'tpl-calisthenics-3',
   'tpl-bodyweight-home-3': 'tpl-minimalist-2',
   'tpl-back-glutes-3': 'tpl-phul-4',
+  'tpl-v-taper-3': 'tpl-arnold-6',
 };
 
 /** X28 WP-F: ilustracje pustych stanów (pro-look dark-gym-v1) w public/empty-states/. */

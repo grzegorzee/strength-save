@@ -212,6 +212,7 @@ const PLAN_NAME: Record<string, PlanText> = {
   'tpl-travel-2': { pl: 'Trening w Podróży', en: 'Travel Workout' },
   'tpl-bodyweight-home-3': { pl: 'Start bez Sprzętu', en: 'No-Equipment Starter' },
   'tpl-back-glutes-3': { pl: 'Plecy i Pośladki', en: 'Back & Glutes Sculpt' },
+  'tpl-v-taper-3': { pl: 'FBW Sylwetka V', en: 'V-Taper FBW' },
 };
 
 const PLAN_DESC: Record<string, PlanText> = {
@@ -387,6 +388,10 @@ const PLAN_DESC: Record<string, PlanText> = {
   'tpl-back-glutes-3': {
     pl: 'Trzy treningi całego ciała z priorytetem pleców i pośladków: wypychanie bioder, martwy ciąg rumuński, wykroki bułgarskie, wiosłowania, ściąganie drążka i praca tyłu barku pod prostą postawę. Duże ćwiczenia w 6-10 powtórzeniach, akcesoria w 12-15.',
     en: 'Three full-body sessions that put your back and glutes first: hip thrusts, Romanian deadlifts, Bulgarian split squats, rows, lat pulldowns and rear delt work for an upright posture. Big lifts in 6-10 reps, accessories in 12-15.',
+  },
+  'tpl-v-taper-3': {
+    pl: 'Trzy treningi całego ciała pod sylwetkę V: najpierw szerokie barki, górna klatka i dół brzucha, a przysiad i martwy ciąg zostają w planie. Ćwiczenia dobrane na podstawie badań. Duże ćwiczenia w 4-10 powtórzeniach, wznosy bokiem w 12-20 trzy razy w tygodniu, brzuch z podwijaniem miednicy.',
+    en: 'Three full-body sessions for a V-taper: wide shoulders, upper chest and lower abs come first, while squats and deadlifts stay in. Exercises chosen based on research. Big lifts in 4-10 reps, lateral raises in 12-20 three times a week, abs with a pelvic curl.',
   },
 };
 

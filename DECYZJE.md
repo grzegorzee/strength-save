@@ -11,6 +11,14 @@
 
 ## DECYZJE
 
+### 2026-12-14: szablon „FBW Sylwetka V” (`tpl-v-taper-3`) w katalogu planów
+
+Zamówienie właściciela: plan FBW 3 × ~1 h pod sylwetkę V (barki, górna klatka, dół brzucha) z przysiadem i martwym ciągiem, oparty na badaniach, „zawsze dostępny” w aplikacji.
+- **Szablon:** `intermediate`, `gym`, `build_muscle`, 3 dni (pn/śr/pt), 12 tygodni, dopisany na końcu katalogu. Tydzień: klatka 14 serii (skos 30° ×2), boczny akton 12 (wznosy w każdym treningu), tył barku 3, plecy 10, brzuch 9 (unoszenie kolan, reverse crunch na skosie, kółko), nogi 9. Dipy i rozpiętki pominięte (brak badań na przyrost klatki).
+- **Podstawa naukowa (DOI/PubMed sprawdzone):** Rodríguez-Ridao 2020 i Lauver 2016 (skos 30°), Chaves 2020 i Kikuchi & Nakazato 2017 (pompki ≈ wyciskanie), Campos 2020 i Larsen 2025 (wznosy bokiem), Coratella 2020, Saeterbakken & Fimland 2013 (wyciskanie stojąc), Lusk 2010 i Andersen 2014 (szerokość chwytu przy ściąganiu), Lehman 2004, Escamilla 2006/2010, Sarti 1996, Clark 2003, Hamlyn 2007, Vispute 2011 (brzuch, podwinięcie miednicy), Schoenfeld 2016/2017, Pelland 2026, Singer 2024, Refalo 2023, Robinson 2024 (częstotliwość, objętość, RIR, przerwy).
+- **Wskazówki ćwiczeń:** nowa opcja `note` helpera `ex` (pierwsza instrukcja „Wskazówka” przed instrukcją z biblioteki). Pary PL/EN w `src/data/plan-template-notes.ts`; `localizeExerciseInstruction` tłumaczy je po treści PL, po kanonicznych instrukcjach biblioteki.
+- **Rekomendacje bez zmian:** test niezmiennika (cel × poziom × dni × sprzęt) jak przy `tpl-back-glutes-3`; początkujący szablonu nie widzi (F7: pompki, podciąganie, zwis, kółko). Hero: alias `tpl-arnold-6` (nieużywany wśród planów 3-dniowych).
+
 ### 2026-12-14: wydanie 1.1.2 (zakończenie planu w dowolnym tygodniu, PR all-time, poziom na iOS)
 
 Wydanie trzech poprawek z prośby właściciela („zrób poprawki i od razu wdrążaj na mobile”) z commita `df6d2d76`, w kolejności backend-first:

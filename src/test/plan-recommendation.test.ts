@@ -227,3 +227,29 @@ describe('tpl-back-glutes-3: nowy szablon nie zmienia istniejących rekomendacji
     expect(pool.templates.map((t) => t.id)).toContain(NEW_ID);
   });
 });
+
+// 2026-12-14: "FBW Sylwetka V" dokłada wybór w Browse, nie zabiera rekomendacji.
+// Ten sam niezmiennik co dla tpl-back-glutes-3: każdy profil dostaje to, co przed dodaniem.
+describe('tpl-v-taper-3: nowy szablon nie zmienia istniejących rekomendacji', () => {
+  const NEW_ID = 'tpl-v-taper-3';
+  const withoutNew = planTemplates.filter((t) => t.id !== NEW_ID);
+  const EQUIPMENT = ['gym', 'dumbbells_home', 'bodyweight'] as const;
+
+  it('rekomendacja identyczna z katalogiem sprzed dodania, dla każdego profilu', () => {
+    for (const objective of OBJECTIVES) for (const level of LEVELS) for (const daysPerWeek of DAYS) for (const equipment of EQUIPMENT) {
+      const criteria = { objective, level, daysPerWeek, equipment };
+      const before = scoreTemplates(criteria, selectTemplatesForDays(daysPerWeek, withoutNew, { level, equipment }).templates)[0]?.template.id;
+      expect(getRecommendedPlan(objective, level, daysPerWeek, equipment).id, JSON.stringify(criteria)).toBe(before);
+    }
+  });
+
+  it('średniozaawansowany, 3 dni, siłownia: szablon jest w puli wyboru (Browse / krok 5)', () => {
+    const pool = selectTemplatesForDays(3, planTemplates, { level: 'intermediate', equipment: 'gym' });
+    expect(pool.templates.map((t) => t.id)).toContain(NEW_ID);
+  });
+
+  it('początkujący go nie widzi (pompki, podciąganie, zwis, kółko = F7)', () => {
+    const pool = selectTemplatesForDays(3, planTemplates, { level: 'beginner', equipment: 'gym' });
+    expect(pool.templates.map((t) => t.id)).not.toContain(NEW_ID);
+  });
+});

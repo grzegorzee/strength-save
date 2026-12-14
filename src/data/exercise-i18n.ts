@@ -1,5 +1,6 @@
 import type { LanguageCode } from "@/i18n";
 import { categoryLabels, exerciseLibrary } from "@/data/exerciseLibrary";
+import { PLAN_TEMPLATE_NOTES } from "@/data/plan-template-notes";
 
 // Lokalizacja EN nazw i wskazowek cwiczen. Nazwa PL pozostaje kanonicznym kluczem
 // (slug CDN, lookup szczegolow, zapis do Firestore) — EN sluzy TYLKO do wyswietlania.
@@ -825,8 +826,16 @@ const INSTRUCTION_OVERLAYS: Partial<Record<LanguageCode, Map<string, string>>> =
   en: CANONICAL_LIBRARY_INSTRUCTION_EN,
 };
 
+// Wskazówki gotowych planów (np. "Przerwa 2 min, RIR 1-2") mają EN po samej treści PL,
+// bo ta sama wskazówka może stać przy różnych ćwiczeniach.
+const PLAN_NOTE_OVERLAYS: Partial<Record<LanguageCode, Map<string, string>>> = {
+  en: new Map(PLAN_TEMPLATE_NOTES.map(note => [note.pl, note.en] as const)),
+};
+
 export const localizeExerciseInstruction = (name: string, original: string, lang: LanguageCode): string =>
-  INSTRUCTION_OVERLAYS[lang]?.get(canonicalInstructionKey(name, original)) ?? original;
+  INSTRUCTION_OVERLAYS[lang]?.get(canonicalInstructionKey(name, original))
+  ?? PLAN_NOTE_OVERLAYS[lang]?.get(original)
+  ?? original;
 
 /** Klucz kategorii miesniowej -> etykieta EN (do wyswietlania w trybie EN). */
 const CATEGORY_LABEL_EN: Record<string, string> = {
