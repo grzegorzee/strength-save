@@ -87,6 +87,13 @@ const Onboarding = ({ onExitBack, onAccountDeleted }: {
   // odmontowany razem z nim w stanie open (pułapka Radix z CLAUDE.md).
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const draftSaveFailureTrackedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!nativePlatform) return;
@@ -250,12 +257,16 @@ const Onboarding = ({ onExitBack, onAccountDeleted }: {
       // Jawne przejście po onboardingu. Router i tak przełączy drzewo tras po aktualizacji
       // profilu, ale to gwarantuje natychmiastowy redirect bez 404. Na iOS bez PRO nowy user
       // trafia prosto na paywall (start trialu); na web na dashboard z confetti.
-      navigate(requiresPaywall ? '/paywall' : '/?welcome=1', { replace: true });
+      if (mountedRef.current) {
+        navigate(requiresPaywall ? '/paywall' : '/?welcome=1', { replace: true });
+      }
     } catch (err) {
       saveInFlightRef.current = false;
       console.error('Onboarding finish failed:', err);
-      setError(t('onboarding.error.saveFailed'));
-      setIsSaving(false);
+      if (mountedRef.current) {
+        setError(t('onboarding.error.saveFailed'));
+        setIsSaving(false);
+      }
     }
   };
 

@@ -32,13 +32,22 @@ describe('rekordy przy zmianie okna historii', () => {
     expect(result.current.sessions.some(w => w.id === 'w751')).toBe(false);
   });
 
-  it('nie pobiera dodatkowych stron dla krótkiej historii, czeka na potwierdzenie danych z pamięci', () => {
+  it('dla krótkiej historii jest gotowy od razu z cache offline i nie pobiera stron', () => {
     fetchPage.mockClear();
     const { result, rerender } = renderHook((cached) =>
       useRecordHistory('u', { ...base, workoutsFromCache: cached }, resolver), { initialProps: true });
-    expect(result.current.ready).toBe(false);
+    expect(result.current.ready).toBe(true);
     rerender(false);
     expect(result.current.ready).toBe(true);
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it('dla pełnego okna (>500) czeka na potwierdzenie z serwera przed doczytaniem ogona', () => {
+    fetchPage.mockClear();
+    const cursor = { date: '2025-01-01', id: 'w500' };
+    const { result } = renderHook(() =>
+      useRecordHistory('u', { ...base, workoutsFromCache: true, recordCursor: cursor }, resolver));
+    expect(result.current.ready).toBe(false);
     expect(fetchPage).not.toHaveBeenCalled();
   });
 });

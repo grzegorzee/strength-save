@@ -1,5 +1,6 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
+import { FieldPath } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import { detectEmailPRs, type EmailPR } from "./email-prs";
 import { PR_BASELINE_LIMIT, type EmailUnit, type EmailWorkout } from "./email-workout";
@@ -203,7 +204,7 @@ export const onWorkoutCompletedPrPush = onDocumentWritten(
           .where("completed", "==", true)
           .where("date", "<=", through)
           .orderBy("date", "desc")
-          .orderBy(admin.firestore.FieldPath.documentId(), "desc");
+          .orderBy(FieldPath.documentId(), "desc");
         const snap = await (cursor ? history.startAfter(cursor.date, cursor.id) : history)
           .limit(limit).get();
         return snap.docs.map((doc) => ({ ...(doc.data() as Omit<TimedWorkout, "id">), id: doc.id }));

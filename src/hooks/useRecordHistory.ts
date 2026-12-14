@@ -17,9 +17,10 @@ export function useRecordHistory(uid: string, source: Source, resolver: WorkoutR
   const date = recordCursor?.date;
   const id = recordCursor?.id;
   const key = JSON.stringify([uid, date, id]);
-  const confirmed = !!uid && isLoaded !== false && !workoutsFromCache && !error && recordWindow !== 'recent';
+  const baseReady = !!uid && isLoaded !== false && !error && recordWindow !== 'recent';
+  const canFetchTail = baseReady && !workoutsFromCache;
   useEffect(() => {
-    if (!confirmed || !date || !id) return;
+    if (!canFetchTail || !date || !id) return;
     let cancelled = false;
     const load = async () => {
       let cursor: WorkoutHistoryCursor | null = { date, id };
@@ -35,7 +36,7 @@ export function useRecordHistory(uid: string, source: Source, resolver: WorkoutR
     };
     void load().catch(() => { /* kolejna próba po odzyskaniu połączenia lub wejściu na ekran */ });
     return () => { cancelled = true; };
-  }, [confirmed, uid, date, id, key]);
+  }, [canFetchTail, uid, date, id, key]);
   const older = recordCursor && tail?.key === key ? tail.sessions : undefined;
   const sessions = useMemo(() => {
     const all = older?.length
@@ -48,5 +49,5 @@ export function useRecordHistory(uid: string, source: Source, resolver: WorkoutR
       }),
     }));
   }, [older, workouts, measurements, resolver]);
-  return { sessions, ready: confirmed && (!recordCursor || !!older) };
+  return { sessions, ready: baseReady && (!recordCursor || (!workoutsFromCache && !!older)) };
 }

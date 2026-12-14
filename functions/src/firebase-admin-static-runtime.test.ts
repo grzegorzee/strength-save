@@ -11,7 +11,7 @@ describe("Firebase Admin static values survive the ESM/runtime boundary", () => 
   it.each([
     "workout-aggregate.ts", "bug-reports.ts", "repairs/admin-user-repair.ts",
     "registration.ts", "index.ts", "error-digest.ts", "cost-digest.ts",
-    "revenuecat.ts", "consents.ts",
+    "revenuecat.ts", "consents.ts", "pr-push.ts",
   ])("%s uses callable SDK statics", (filename) => {
     const source = readFileSync(new URL(`./${filename}`, import.meta.url), "utf8");
     const imports = source.match(/^import .* from ["']firebase-admin(?:\/firestore)?["'];$/gm) ?? [];
