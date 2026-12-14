@@ -17,7 +17,8 @@ import type { PlanCycle } from '@/types/cycles';
 import { buildActiveCyclePreview, buildCycleComparison, buildCycleRecommendation, withLiveCompletedStats } from '@/lib/cycle-insights';
 import { buildPlanNextStep } from '@/lib/plan-next-step';
 import { PlanNextStepCard } from '@/components/PlanNextStepCard';
-import { endPlan, repeatPlanSource, runCycleAutoRepair, startCycleWithPlan } from '@/lib/cycle-actions';
+import { usePlanEnd } from '@/hooks/usePlanEnd';
+import { repeatPlanSource, runCycleAutoRepair, startCycleWithPlan } from '@/lib/cycle-actions';
 import { buildPlanEventEmitter } from '@/lib/user-events';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '@/contexts/LanguageContext';
@@ -41,10 +42,11 @@ const Cycles = () => {
   const { plan: trainingPlan, planStartDate, currentWeek, planDurationWeeks, weeksRemaining, isPlanExpired, savePlan, planStatus, setPlanStatus, scheduleOverrides } = useTrainingPlan(uid);
   const [selectedCycle, setSelectedCycle] = useState<PlanCycle | null>(null);
   const [isRepeating, setIsRepeating] = useState(false);
-  // X35b (decyzja właściciela pkt 4): trzy akcje na planie, każda z własnym
-  // potwierdzeniem; jeden stan = najwyżej jeden otwarty dialog.
-  const [planAction, setPlanAction] = useState<'end' | 'end-new' | 'reset' | null>(null);
-  const [isEndingPlan, setIsEndingPlan] = useState(false);
+  const { askToEnd, isEndingPlan, endPlanDialog, canClosePlan } = usePlanEnd({
+    uid, currentPlan: trainingPlan, planStartDate, planDurationWeeks, workouts,
+    archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus,
+  });
+  const [resetOpen, setResetOpen] = useState(false);
   const [isResettingOnboarding, setIsResettingOnboarding] = useState(false);
   const visibleCycles = cycles
     .map(cycle => cycle.status === 'completed' ? withLiveCompletedStats(cycle, workouts, { scheduleOverrides }) : cycle)
@@ -70,40 +72,6 @@ const Cycles = () => {
       navigate('/');
     } else {
       toast({ title: t('cycles.repeatFailed'), variant: 'destructive' });
-    }
-  };
-
-  // WP-PLANS-1 (X27, Edge 4): aktywny draft dnia planowego blokuje zakończenie
-  // planu — komunikat zamiast operacji (draft nie może zniknąć). X35b: ten sam
-  // guard dla wszystkich trzech akcji (reset też zamyka aktywny cykl).
-  const openPlanAction = async (kind: 'end' | 'end-new' | 'reset') => {
-    const draft = await workoutDraftDb.loadActiveDraft(uid);
-    if (draft && !draft.completedLocally && trainingPlan.some((day) => day.id === draft.dayId)) {
-      toast({ title: t('cycles.endPlanDraftBlocked'), variant: 'destructive' });
-      return;
-    }
-    setPlanAction(kind);
-  };
-
-  // WP-PLANS-1 (X27, Task P2): jedna ścieżka końca planu (archive + backfill +
-  // status 'ended'); chooseNew steruje wyłącznie nawigacją po sukcesie.
-  // Radix (lekcja b.92): ConfirmDialog zamyka się PRZED wywołaniem onConfirm,
-  // czyli przed mutacją danych, z których liczy widok.
-  const handleEndPlan = async (chooseNew: boolean) => {
-    setIsEndingPlan(true);
-    const result = await endPlan({ chooseNew }, {
-      uid, lang, currentPlan: trainingPlan, planStartDate, planDurationWeeks, workouts,
-      archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus,
-      emitPlanEvent: buildPlanEventEmitter(uid),
-    });
-    setIsEndingPlan(false);
-    if (result.success) {
-      toast({ title: t('cycles.endPlanDone') });
-      if (chooseNew && result.archivedCycleId) {
-        navigate(`/new-plan?fromCycle=${result.archivedCycleId}`);
-      }
-    } else {
-      toast({ title: t('cycles.endPlanFailed'), variant: 'destructive' });
     }
   };
 
@@ -289,7 +257,7 @@ const Cycles = () => {
                 className="w-full"
                 data-testid="cycles-end-plan"
                 disabled={isEndingPlan}
-                onClick={() => { void openPlanAction('end'); }}
+                onClick={() => { void askToEnd(false); }}
               >
                 {isEndingPlan ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CalendarX2 className="h-4 w-4 mr-2" />}
                 {t('cycles.endPlan')}
@@ -299,7 +267,7 @@ const Cycles = () => {
                 className="w-full"
                 data-testid="cycles-end-plan-new"
                 disabled={isEndingPlan}
-                onClick={() => { void openPlanAction('end-new'); }}
+                onClick={() => { void askToEnd(true); }}
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
                 {t('cycles.endPlanAndNew')}
@@ -311,7 +279,7 @@ const Cycles = () => {
             className="w-full border-fitness-warning text-fitness-warning hover:bg-fitness-warning/10"
             data-testid="cycles-reset-onboarding"
             disabled={isResettingOnboarding}
-            onClick={() => { void openPlanAction('reset'); }}
+            onClick={async () => { if (await canClosePlan()) setResetOpen(true); }}
           >
             {isResettingOnboarding ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RotateCcw className="h-4 w-4 mr-2" />}
             {t('cycles.resetOnboarding')}
@@ -434,27 +402,10 @@ const Cycles = () => {
         </Card>
       )}
 
-      {/* X35b: trzy potwierdzenia, zawsze zamontowane, zamykane wyłącznie przez
-          open=false (pułapka Radix b.92); onConfirm leci po zamknięciu. */}
+      {endPlanDialog}
       <ConfirmDialog
-        open={planAction === 'end'}
-        onOpenChange={(open) => { if (!open) setPlanAction(null); }}
-        title={t('cycles.endPlanConfirmTitle')}
-        description={t('cycles.endPlanConfirmDesc')}
-        confirmLabel={t('cycles.endPlan')}
-        onConfirm={() => { void handleEndPlan(false); }}
-      />
-      <ConfirmDialog
-        open={planAction === 'end-new'}
-        onOpenChange={(open) => { if (!open) setPlanAction(null); }}
-        title={t('cycles.endPlanConfirmTitle')}
-        description={t('cycles.endPlanNewConfirmDesc')}
-        confirmLabel={t('cycles.endPlanConfirmAction')}
-        onConfirm={() => { void handleEndPlan(true); }}
-      />
-      <ConfirmDialog
-        open={planAction === 'reset'}
-        onOpenChange={(open) => { if (!open) setPlanAction(null); }}
+        open={resetOpen}
+        onOpenChange={setResetOpen}
         title={t('cycles.resetOnboardingConfirmTitle')}
         description={t('settings.reset.confirm')}
         confirmLabel={t('cycles.resetOnboarding')}

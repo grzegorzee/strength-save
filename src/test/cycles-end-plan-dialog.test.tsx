@@ -102,7 +102,7 @@ vi.mock('@/hooks/usePlanCycles', () => ({
 vi.mock('@/lib/workout-draft-db', () => ({
   workoutDraftDb: {
     loadActiveDraft: vi.fn(async () => draftFixture.draft),
-    listDrafts: vi.fn(async () => []),
+    listDrafts: vi.fn(async () => draftFixture.draft ? [draftFixture.draft] : []),
     loadDraftForDay: vi.fn(async () => null),
   },
 }));

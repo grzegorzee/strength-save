@@ -7,12 +7,13 @@ import { AddCardioDialog } from '@/components/AddCardioDialog';
 import { WeekReportCard } from '@/components/WeekReportCard';
 import { useWeekActivitySummary } from '@/hooks/useWeekActivitySummary';
 import { unifiedToManual, type ManualActivity } from '@/lib/manual-activity';
+import { usePlanEnd } from '@/hooks/usePlanEnd';
 import { usePlanCycles } from '@/hooks/usePlanCycles';
 import { useCurrentUser } from '@/contexts/UserContext';
 import { TrainingDayCard } from '@/components/TrainingDayCard';
 import { StravaActivityCard } from '@/components/StravaActivityCard';
 import { useState, useMemo, useCallback } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Pencil, CheckCircle, HeartPulse, RefreshCw, Plane, Library, Settings2 } from 'lucide-react';
+import { CalendarX2, CalendarDays, ChevronLeft, ChevronRight, Dumbbell, Pencil, CheckCircle, HeartPulse, RefreshCw, Plane, Library, Settings2 } from 'lucide-react';
 import { cn, formatLocalDate, formatLocalDateLabel, parseLocalDate, parseLocalDateSafe } from '@/lib/utils';
 import { buildTrainingSchedule, computePlanProgressPercent, countRemainingWorkouts, getStartOfPlanWeek, orderTimelineDayKeys, planWeekNumberForDate, startOfLocalDay } from '@/lib/plan-schedule';
 import { buildWorkoutResolver } from '@/lib/exercise-name-resolver';
@@ -48,6 +49,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -183,8 +185,9 @@ const TrainingPlan = () => {
   const navigate = useNavigate();
   const { t, lang } = useTranslation();
   const { uid, canUseStrava, profile } = useCurrentUser();
-  const { getLatestWorkout, workouts, backfillHistoricalWorkouts } = useFirebaseWorkouts(uid, { measurements: 'none', workouts: 'recent' });
-  const { plan: trainingPlan, isLoaded: planIsLoaded, isCustom, planError, hasServerSnapshot: planFromServer, planStartDate, currentWeek: hookCurrentWeek, planDurationWeeks, weeksRemaining, isPlanExpired, savePlan, reducedMode, setReducedMode, vacation, setVacation, scheduleOverrides, moveScheduledDay, skippedDates, setDaySkipped, progression, saveDeloadDecision, planStatus, planName } = useTrainingPlan(uid);
+  const [managePlan, setManagePlan] = useState(false);
+  const { getLatestWorkout, workouts, backfillHistoricalWorkouts } = useFirebaseWorkouts(uid, { measurements: 'none', workouts: managePlan ? 'full' : 'recent' });
+  const { plan: trainingPlan, isLoaded: planIsLoaded, isCustom, planError, hasServerSnapshot: planFromServer, planStartDate, currentWeek: hookCurrentWeek, planDurationWeeks, weeksRemaining, isPlanExpired, savePlan, reducedMode, setReducedMode, vacation, setVacation, scheduleOverrides, moveScheduledDay, skippedDates, setDaySkipped, progression, saveDeloadDecision, planStatus, planName, setPlanStatus } = useTrainingPlan(uid);
   const { toast } = useToast();
   // C-T1: wejście w tryb urlopu z ekranu Planu (dotąd dialog istniał tylko na
   // Dashboardzie i to wyłącznie jako badge JUŻ aktywnego urlopu).
@@ -230,6 +233,11 @@ const TrainingPlan = () => {
   };
 
   const { cycles, isLoaded: cyclesLoaded, createActiveCycle, archiveCurrentPlan } = usePlanCycles(uid);
+
+  const { askToEnd, isEndingPlan, endPlanDialog } = usePlanEnd({
+    uid, currentPlan: trainingPlan, planStartDate, planDurationWeeks, workouts,
+    archiveCurrentPlan, backfillHistoricalWorkouts, setPlanStatus,
+  });
 
   // C-T4: jedna karta decyzyjna końca planu — to samo źródło co Dashboard/Cykle.
   const activeCycleRaw = cycles.find((cycle) => cycle.status === 'active') || null;
@@ -552,18 +560,19 @@ const TrainingPlan = () => {
             {/* WP-PLANS-2 (X27): nazwa planu usera pod tytułem (jeśli nadana). */}
             {planName && <p className="mt-0.5 truncate text-sm text-muted-foreground">{planName}</p>}
           </div>
-          <DropdownMenu>
+          <DropdownMenu onOpenChange={open => { if (open) setManagePlan(true); }}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 data-testid="plan-manage-trigger"
+                disabled={isEndingPlan}
                 className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface-high px-3.5 text-[13px] font-medium text-foreground/80 transition-colors hover:bg-surface-highest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Settings2 className="h-4 w-4 text-muted-foreground" aria-hidden />
                 {t('trainingplan.manage')}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-52">
+            <DropdownMenuContent align="end" className="min-w-52 max-w-[calc(100vw-2rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
               <DropdownMenuItem data-testid="plan-cycles-link" onSelect={() => navigate('/cycles')}>
                 <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
                 {t('dash.cycles')}
@@ -576,8 +585,22 @@ const TrainingPlan = () => {
                 <Library className="mr-2 h-4 w-4" aria-hidden />
                 {t('nav.exercises')}
               </DropdownMenuItem>
+              {trainingPlan.length > 0 && planStartDate && planStatus === 'active' && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => { void askToEnd(true); }}>
+                    <RefreshCw className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+                    {t('cycles.endPlanConfirmAction')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { void askToEnd(false); }}>
+                    <CalendarX2 className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+                    {t('cycles.endPlan')}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
+          {endPlanDialog}
         </div>
 
         {/* Pasek postępu planu (pełna szerokość, T17: procent z treningów) */}

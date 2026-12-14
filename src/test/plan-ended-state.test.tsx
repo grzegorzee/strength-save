@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { UnitProvider } from '@/contexts/UnitContext';
@@ -13,6 +13,11 @@ import type { PlanCycle } from '@/types/cycles';
 // Mocki wg wzorca dashboard-prestart.test.tsx.
 
 const navigateSpy = vi.hoisted(() => vi.fn());
+const finish = vi.hoisted(() => ({
+  archive: vi.fn(async () => 'previous'),
+  status: vi.fn(async () => ({ success: true })),
+  drafts: [] as { dayId: string; completedLocally: boolean }[],
+}));
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>();
   return { ...actual, useNavigate: () => navigateSpy };
@@ -66,7 +71,7 @@ vi.mock('@/hooks/useTrainingPlan', () => ({
     isLoaded: true,
     isCustom: true,
     planStatus: planFixture.planStatus,
-    setPlanStatus: vi.fn(async () => ({ success: true })),
+    setPlanStatus: finish.status,
     planDurationWeeks: 12,
     planStartDate: '2026-08-03',
     progression: null,
@@ -108,7 +113,7 @@ vi.mock('@/hooks/usePlanCycles', () => ({
   usePlanCycles: () => ({
     cycles: cyclesFixture.cycles,
     isLoaded: true,
-    archiveCurrentPlan: vi.fn(),
+    archiveCurrentPlan: finish.archive,
     createActiveCycle: vi.fn(),
     deleteCycle: vi.fn(),
   }),
@@ -118,7 +123,7 @@ vi.mock('@/components/ProUpsellBanner', () => ({ ProUpsellBanner: () => null }))
 vi.mock('@/lib/workout-draft-db', () => ({
   workoutDraftDb: {
     loadActiveDraft: vi.fn(async () => null),
-    listDrafts: vi.fn(async () => []),
+    listDrafts: vi.fn(async () => finish.drafts),
     loadDraftForDay: vi.fn(async () => null),
   },
 }));
@@ -176,6 +181,41 @@ beforeEach(() => {
   planFixture.planStatus = 'active';
   cyclesFixture.cycles = [activeCycle];
   navigateSpy.mockClear();
+  finish.archive.mockClear();
+  finish.status.mockClear();
+  finish.drafts = [];
+});
+
+const choosePlanAction = async (label: string) => {
+  fireEvent.keyDown(screen.getByTestId('plan-manage-trigger'), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: label }));
+};
+
+describe('Plan → Zarządzaj planem w trakcie cyklu', () => {
+  it('w 3. tygodniu można anulować, a następnie zakończyć i wybrać nowy plan', async () => {
+    renderPage(<TrainingPlan />);
+    await choosePlanAction('Zakończ plan');
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByText('Anuluj'));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(finish.archive).not.toHaveBeenCalled();
+    await choosePlanAction('Zakończ i wybierz nowy');
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByText('Zakończ i wybierz nowy'));
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/new-plan?fromCycle=previous'));
+    expect(finish.archive).toHaveBeenCalledTimes(1);
+    expect(finish.status).toHaveBeenCalledWith('ended', { expectedStartDate: '2026-08-03' });
+  });
+
+  it('przed potwierdzeniem ponownie sprawdza szkic planu, także pod szybkim treningiem', async () => {
+    renderPage(<TrainingPlan />);
+    await choosePlanAction('Zakończ plan');
+    const dialog = await screen.findByRole('alertdialog');
+    finish.drafts = [{ dayId: 'adhoc', completedLocally: false }, { dayId: 'day-1', completedLocally: false }];
+    fireEvent.click(within(dialog).getByText('Zakończ plan'));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(finish.archive).not.toHaveBeenCalled();
+    expect(finish.status).not.toHaveBeenCalled();
+  });
 });
 
 describe('WP-PLANS-1: Dashboard przy planStatus=ended', () => {
