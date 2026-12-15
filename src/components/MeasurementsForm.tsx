@@ -20,11 +20,13 @@ interface MeasurementsFormProps {
   onSave: (measurement: Omit<BodyMeasurement, 'id' | 'userId'>, photoFile?: File | null) => Promise<MeasurementSaveResult> | MeasurementSaveResult;
   /** T13a: sekcja zdjęcia sylwetki — tylko przy włączonym feature bodyPhotos (default: wyłączona). */
   photosEnabled?: boolean;
+  /** 2026-12-15: false = pomiary jeszcze się wczytują; nagłówek nie może wtedy mówić "brak pomiarów". */
+  measurementsLoaded?: boolean;
 }
 
 export type MeasurementSaveResult = { ok: true } | { ok: false; error?: string };
 
-export const MeasurementsForm = ({ latestMeasurement, onSave, photosEnabled = false }: MeasurementsFormProps) => {
+export const MeasurementsForm = ({ latestMeasurement, onSave, photosEnabled = false, measurementsLoaded = true }: MeasurementsFormProps) => {
   const { t, lang } = useTranslation();
   const { unit, lengthUnit, toDisplay, fromInput, toDisplayLength, fromInputLength, fmt, fmtLength } = useUnit();
   const [formData, setFormData] = useState({
@@ -35,9 +37,9 @@ export const MeasurementsForm = ({ latestMeasurement, onSave, photosEnabled = fa
     armRight: latestMeasurement?.armRight != null ? String(Number(toDisplayLength(latestMeasurement.armRight).toFixed(1))) : '',
     chest: latestMeasurement?.chest != null ? String(Number(toDisplayLength(latestMeasurement.chest).toFixed(1))) : '',
     waist: latestMeasurement?.waist != null ? String(Number(toDisplayLength(latestMeasurement.waist).toFixed(1))) : '',
+    abdomen: latestMeasurement?.abdomen != null ? String(Number(toDisplayLength(latestMeasurement.abdomen).toFixed(1))) : '',
     hips: latestMeasurement?.hips != null ? String(Number(toDisplayLength(latestMeasurement.hips).toFixed(1))) : '',
     thighLeft: latestMeasurement?.thighLeft != null ? String(Number(toDisplayLength(latestMeasurement.thighLeft).toFixed(1))) : '',
-    abdomen: latestMeasurement?.abdomen != null ? String(Number(toDisplayLength(latestMeasurement.abdomen).toFixed(1))) : '',
     thighRight: latestMeasurement?.thighRight != null ? String(Number(toDisplayLength(latestMeasurement.thighRight).toFixed(1))) : '',
     calfLeft: latestMeasurement?.calfLeft != null ? String(Number(toDisplayLength(latestMeasurement.calfLeft).toFixed(1))) : '',
     calfRight: latestMeasurement?.calfRight != null ? String(Number(toDisplayLength(latestMeasurement.calfRight).toFixed(1))) : '',
@@ -91,9 +93,9 @@ export const MeasurementsForm = ({ latestMeasurement, onSave, photosEnabled = fa
       armRight: parseField(formData.armRight, fromInputLength),
       chest: parseField(formData.chest, fromInputLength),
       waist: parseField(formData.waist, fromInputLength),
+      abdomen: parseField(formData.abdomen, fromInputLength),
       hips: parseField(formData.hips, fromInputLength),
       thighLeft: parseField(formData.thighLeft, fromInputLength),
-      abdomen: parseField(formData.abdomen, fromInputLength),
       thighRight: parseField(formData.thighRight, fromInputLength),
       calfLeft: parseField(formData.calfLeft, fromInputLength),
       calfRight: parseField(formData.calfRight, fromInputLength),
@@ -138,9 +140,9 @@ export const MeasurementsForm = ({ latestMeasurement, onSave, photosEnabled = fa
     { key: 'armRight', label: t('measurements.field.armRight', { unit: lengthUnit }), description: t('measurements.hint.bicepsPeak') },
     { key: 'chest', label: t('measurements.field.chest', { unit: lengthUnit }), description: t('measurements.hint.aboveNipples') },
     { key: 'waist', label: t('measurements.field.waist', { unit: lengthUnit }), description: t('measurements.hint.narrowest') },
+    { key: 'abdomen', label: t('measurements.field.abdomen', { unit: lengthUnit }), description: t('measurements.hint.navel') },
     { key: 'hips', label: t('measurements.field.hips', { unit: lengthUnit }), description: t('measurements.hint.widest') },
     { key: 'thighLeft', label: t('measurements.field.thighLeft', { unit: lengthUnit }), description: t('measurements.hint.widest') },
-    { key: 'abdomen', label: t('measurements.field.abdomen', { unit: lengthUnit }), description: t('measurements.hint.navel') },
     { key: 'thighRight', label: t('measurements.field.thighRight', { unit: lengthUnit }), description: t('measurements.hint.widest') },
     { key: 'calfLeft', label: t('measurements.field.calfLeft', { unit: lengthUnit }), description: t('measurements.hint.widest') },
     { key: 'calfRight', label: t('measurements.field.calfRight', { unit: lengthUnit }), description: t('measurements.hint.widest') },
@@ -174,7 +176,7 @@ export const MeasurementsForm = ({ latestMeasurement, onSave, photosEnabled = fa
                   year: 'numeric'
                 }) })}</>
               ) : (
-                t('measurements.noMeasurements')
+                t(measurementsLoaded ? 'measurements.noMeasurements' : 'common.loading')
               )}
             </CardDescription>
           </div>

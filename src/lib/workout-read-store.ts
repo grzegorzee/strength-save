@@ -127,6 +127,9 @@ export interface WorkoutReadSnapshot {
   error: string | null;
   /** Błąd wyłącznie listenera pomiarów; UI nie może mylić go z historią treningów. */
   measurementError: string | null;
+  /** 2026-12-15: true po pierwszej odpowiedzi listenera pomiarów (dane albo błąd).
+   * Zanim przyjdzie, ekran nie może mówić "brak pomiarów" (zawieszony klient na iOS). */
+  measurementsLoaded: boolean;
   // true dopóki snapshot pochodzi z persistentLocalCache — stale rewizje z cache
   // NIE mogą seedować baseline konfliktu (audyt 3.5).
   workoutsFromCache: boolean;
@@ -201,6 +204,7 @@ const EMPTY_SNAPSHOT: WorkoutReadSnapshot = {
   isLoaded: false,
   error: null,
   measurementError: null,
+  measurementsLoaded: false,
   workoutsFromCache: true,
   healthDataIncomplete: false,
   healthError: null,
@@ -214,6 +218,7 @@ const EMPTY_LOADED_SNAPSHOT: WorkoutReadSnapshot = {
   isLoaded: true,
   error: null,
   measurementError: null,
+  measurementsLoaded: true,
   workoutsFromCache: true,
   healthDataIncomplete: false,
   healthError: null,
@@ -339,6 +344,7 @@ const ensureMeasurementListener = (userId: string, entry: StoreEntry): void => {
           .map(measurementDoc => toMeasurement(userId, measurementDoc.id, measurementDoc.data()))
           .filter((measurement): measurement is BodyMeasurement => measurement !== null),
         measurementError: null,
+        measurementsLoaded: true,
       });
     },
     (err) => {
@@ -347,7 +353,7 @@ const ensureMeasurementListener = (userId: string, entry: StoreEntry): void => {
       // error do snapshotu + client_errors. isLoaded zostaje przy listenerze
       // treningów (otwiera go jego sukces LUB błąd) — tu go nie ruszamy.
       console.error('Error fetching measurements:', err);
-      emit(entry, { error: err.message, measurementError: err.message });
+      emit(entry, { error: err.message, measurementError: err.message, measurementsLoaded: true });
       void reportClientError(userId, { code: 'listener-error', phase: 'other', detail: `measurements-listener: ${err.message}` });
     },
   );
@@ -474,6 +480,7 @@ const startStore = (userId: string, entry: StoreEntry): void => {
         isLoaded: true,
         error: null,
         measurementError: null,
+        measurementsLoaded: true,
         workoutsFromCache: false,
         healthDataIncomplete: false,
         healthError: null,

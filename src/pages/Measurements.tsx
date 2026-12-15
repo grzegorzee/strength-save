@@ -1,9 +1,10 @@
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
 import { useCurrentUser } from '@/contexts/UserContext';
 import { useFirebaseWorkouts } from '@/hooks/useFirebaseWorkouts';
+import { MEASUREMENT_SAVE_TIMEOUT } from '@/lib/measurement-write';
 import { useToast } from '@/hooks/use-toast';
 import { MeasurementsForm, type MeasurementSaveResult } from '@/components/MeasurementsForm';
 import { useActiveHealthGrant } from '@/hooks/useHealthConsent';
@@ -24,10 +25,15 @@ import { buildMeasurementSeries, compareMeasurementsAsc, MEASUREMENT_FIELDS, MEA
 import { useTranslation } from '@/contexts/LanguageContext';
 import { HealthWeightSuggestion } from '@/components/HealthWeightSuggestion';
 import { useUnit } from '@/contexts/UnitContext';
-import { dateLocale } from '@/i18n';
+import { dateLocale, type TranslationKey } from '@/i18n';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { reportClientError } from '@/lib/error-telemetry';
 import { MeasurementReadError } from '@/components/MeasurementReadError';
+import { reloadAppPreservingDrafts } from '@/lib/app-reload';
+
+// 2026-12-15: listener pomiarów odpowiada z pamięci telefonu w ułamku sekundy.
+// Cisza dłuższa niż 15 s = zawieszony klient bazy (iOS po tle), nie "brak danych".
+export const MEASUREMENT_READ_STALL_MS = 15_000;
 
 const MeasurementTrendChart = lazyWithRetry(() => import('@/components/MeasurementTrendChart'), 'lazy-retry:measurement-trend');
 
@@ -62,7 +68,7 @@ const Measurements = () => {
   const activeHealthGrant = useActiveHealthGrant();
   const healthConsent = activeHealthGrant !== null;
   // Tier pomiarów: domyślny 'full' (365) — lista "Pokaż wszystkie" czyta pełne okno.
-  const { measurements, measurementError, retryMeasurements, addMeasurement, updateMeasurement, deleteMeasurement, getLatestMeasurement } = useFirebaseWorkouts(uid, {
+  const { measurements, measurementsLoaded, measurementError, retryMeasurements, addMeasurement, updateMeasurement, deleteMeasurement, getLatestMeasurement } = useFirebaseWorkouts(uid, {
     healthEpoch: activeHealthGrant?.healthEpoch,
   });
   const { toast } = useToast();
@@ -89,6 +95,30 @@ const Measurements = () => {
   const [photoOnlyRetry, setPhotoOnlyRetry] = useState<File | null>(null);
   const [photoOnlyError, setPhotoOnlyError] = useState<string | null>(null);
   const [photoOnlySaving, setPhotoOnlySaving] = useState(false);
+  // 2026-12-15: zapis po limicie czasu może jeszcze dojść z kolejki bazy, więc
+  // ponowienie tego samego wpisu (ten sam rodzaj i dzień) pisze pod to samo id
+  // i z tym samym, już wysłanym zdjęciem: zero duplikatów i osieroconych plików.
+  const timedOutAdd = useRef<{
+    uid: string;
+    grantId: string;
+    independentEntry: boolean;
+    measurement: BodyMeasurement;
+    photoFile: File | null | undefined;
+    photoFields: { photoUrl: string; photoPath: string } | null;
+  } | null>(null);
+  const [readStalled, setReadStalled] = useState(false);
+
+  useEffect(() => {
+    if (measurementsLoaded) {
+      setReadStalled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setReadStalled(true), MEASUREMENT_READ_STALL_MS);
+    return () => window.clearTimeout(timer);
+  }, [measurementsLoaded]);
+
+  const writeErrorText = (error: string | undefined, fallbackKey: TranslationKey) =>
+    error === MEASUREMENT_SAVE_TIMEOUT ? t('measurements.saveTimeout') : error || t(fallbackKey);
 
   const handleSave = async (measurement: Parameters<typeof addMeasurement>[0], photoFile?: File | null, independentEntry = false): Promise<MeasurementSaveResult> => {
     // T13a: NIEZMIENNIK — pomiar nigdy nie przepada przez zdjęcie. Upload jest
@@ -98,10 +128,17 @@ const Measurements = () => {
     const pending = !independentEntry && pendingPhotoMeasurement.current?.uid === uid
       && pendingPhotoMeasurement.current.grantId === activeHealthGrant?.healthGrantId
       ? pendingPhotoMeasurement.current.measurement : null;
+    const stalled = timedOutAdd.current?.uid === uid
+      && timedOutAdd.current.grantId === activeHealthGrant?.healthGrantId
+      && timedOutAdd.current.independentEntry === independentEntry
+      && timedOutAdd.current.measurement.date === measurement.date
+      ? timedOutAdd.current : null;
     if (photoFile && (!canUseBodyPhotos || !activeHealthGrant)) {
       return { ok: false, error: t('measurements.photo.updateUploadFailed') };
     }
-    if (photoFile && canUseBodyPhotos && activeHealthGrant) {
+    if (photoFile && stalled?.photoFields && stalled.photoFile === photoFile) {
+      photoFields = stalled.photoFields;
+    } else if (photoFile && canUseBodyPhotos && activeHealthGrant) {
       try {
         const blob = await compressImage(photoFile);
         const photoPath = `body-photos/${uid}/${activeHealthGrant.healthGrantId}/${measurement.date}-${Date.now()}.jpg`;
@@ -119,13 +156,24 @@ const Measurements = () => {
         if (!hasNumericContent) return { ok: false, error: t('measurements.photo.retryFailed') };
       }
     }
+    const stalledRecordedAt = !pending && stalled ? stalled.measurement.recordedAt : undefined;
     const values = { ...measurement, ...(photoFields ?? {}),
-      ...(pending?.recordedAt ? { recordedAt: pending.recordedAt } : {}) };
-    const result = pending ? await updateMeasurement(pending.id, values) : await addMeasurement(values);
+      ...(pending?.recordedAt ? { recordedAt: pending.recordedAt } : {}),
+      ...(measurement.recordedAt === undefined && stalledRecordedAt ? { recordedAt: stalledRecordedAt } : {}) };
+    const result: { measurement: BodyMeasurement | null; error?: string; pending?: BodyMeasurement } = pending
+      ? await updateMeasurement(pending.id, values)
+      : stalled ? await addMeasurement(values, { id: stalled.measurement.id }) : await addMeasurement(values);
     if (result.error || !result.measurement) {
-      toast({ title: t('measurements.saveErrorTitle'), description: result.error || t('measurements.saveErrorDesc'), variant: 'destructive' });
-      return { ok: false, error: t('measurements.saveRetryError') };
+      if (!pending && result.pending && activeHealthGrant) {
+        timedOutAdd.current = { uid, grantId: activeHealthGrant.healthGrantId, independentEntry,
+          measurement: result.pending, photoFile, photoFields };
+        void reportClientError(uid, { code: 'measurement-save-timeout', phase: 'other', detail: photoFields ? 'with-photo' : 'no-photo' });
+      }
+      const timedOut = result.error === MEASUREMENT_SAVE_TIMEOUT;
+      toast({ title: t('measurements.saveErrorTitle'), description: writeErrorText(result.error, 'measurements.saveErrorDesc'), variant: 'destructive' });
+      return { ok: false, error: timedOut ? t('measurements.saveTimeout') : t('measurements.saveRetryError') };
     }
+    if (stalled) timedOutAdd.current = null;
     if (photoFailed) {
       pendingPhotoMeasurement.current = { uid, grantId: activeHealthGrant!.healthGrantId, measurement: result.measurement };
       return { ok: false, error: t('measurements.photo.savedWithoutPhotoRetry') };
@@ -138,7 +186,8 @@ const Measurements = () => {
   // WP-D D5: zapis wpisu tylko-zdjęcie (bez otwierania formularza pomiarów).
   const handlePhotoOnlySave = async (blob: Blob) => {
     setPhotoOnlyCropFile(null);
-    const file = new File([blob], 'sylwetka.jpg', { type: 'image/jpeg' });
+    // Ponowienie podaje z powrotem ten sam File: tożsamość pliku pozwala użyć już wysłanego zdjęcia.
+    const file = blob instanceof File ? blob : new File([blob], 'sylwetka.jpg', { type: 'image/jpeg' });
     setPhotoOnlyRetry(file);
     setPhotoOnlyError(null);
     setPhotoOnlySaving(true);
@@ -179,7 +228,7 @@ const Measurements = () => {
     }
     const result = await updateMeasurement(id, { ...values, ...photoFields });
     if (result.error || !result.measurement) {
-      return { ok: false, error: result.error || t('measurements.saveErrorDesc') };
+      return { ok: false, error: writeErrorText(result.error, 'measurements.saveErrorDesc') };
     }
     toast({ title: t('measurements.saveSuccessTitle'), description: t('measurements.saveSuccessDesc', { date: values.date }) });
     return { ok: true };
@@ -187,7 +236,7 @@ const Measurements = () => {
 
   const handleDelete = async (id: string): Promise<{ ok: boolean; error?: string }> => {
     const result = await deleteMeasurement(id);
-    if (!result.ok) return { ok: false, error: result.error || t('measurements.deleteErrorDesc') };
+    if (!result.ok) return { ok: false, error: writeErrorText(result.error, 'measurements.deleteErrorDesc') };
     toast({ title: t('measurements.deleteSuccessTitle') });
     return { ok: true };
   };
@@ -230,7 +279,11 @@ const Measurements = () => {
     <div className="space-y-6">
       {/* Wycofana zgoda zdrowotna (art. 9 RODO) blokuje NOWE zapisy pomiarów;
           historia zostaje widoczna, ponowna zgoda w Ustawieniach. */}
-      <MeasurementReadError error={measurementError} onRetry={retryMeasurements} />
+      {/* Zawieszone wczytywanie (iOS po tle) naprawia dopiero restart klienta bazy. */}
+      <MeasurementReadError
+        error={measurementError ?? (readStalled ? 'stalled' : null)}
+        onRetry={measurementError ? retryMeasurements : reloadAppPreservingDrafts}
+      />
 
       {!healthConsent && (
         <div className="rounded-2xl border border-fitness-warning bg-fitness-warning/10 p-4" data-testid="health-consent-banner">
@@ -251,7 +304,7 @@ const Measurements = () => {
             }}
           />
 
-          <MeasurementsForm latestMeasurement={latestMeasurement} onSave={handleSave} photosEnabled={canUseBodyPhotos} />
+          <MeasurementsForm latestMeasurement={latestMeasurement} onSave={handleSave} photosEnabled={canUseBodyPhotos} measurementsLoaded={measurementsLoaded} />
         </>
       )}
 
@@ -269,7 +322,13 @@ const Measurements = () => {
       </Button>
 
       {/* Z82: bez pomiarów strona kończyła się po formularzu bez słowa — zaproszenie. */}
-      {measurements.length === 0 && (
+      {!measurementsLoaded && !readStalled && measurements.length === 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="measurements-loading" aria-live="polite">
+          {t('common.loading')}
+        </p>
+      )}
+
+      {measurementsLoaded && measurements.length === 0 && (
         <EmptyState
           icon={Ruler}
           imageUrl={getEmptyStateImageUrl('measurements')}

@@ -17,6 +17,7 @@ import { SettingsRedirect } from '@/components/SettingsRedirect';
 import { ProgressRedirect } from '@/components/ProgressRedirect';
 import { ActiveWorkoutResume } from '@/components/ActiveWorkoutResume';
 import { TelemetryHeartbeat } from '@/components/TelemetryHeartbeat';
+import { FirestoreResumeProbe } from '@/components/FirestoreResumeProbe';
 import { ProductTelemetry } from '@/components/ProductTelemetry';
 import { AutoSyncOnReconnect } from '@/components/AutoSyncOnReconnect';
 import { PreferenceSync } from '@/components/PreferenceSync';
@@ -324,6 +325,7 @@ export default function AuthenticatedApp({ onLogout, onAccountDeleted }: Session
       <UserProvider>
         <LiveUpdateUserBridge />
         <TelemetryHeartbeat />
+        <FirestoreResumeProbe />
         <PushRegistrar />
         <PreferenceSync />
         <TimeZoneSync />

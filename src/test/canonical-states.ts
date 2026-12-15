@@ -781,6 +781,7 @@ export const buildUseFirebaseWorkoutsResult = (state: CanonicalState) => {
     workouts: state.workouts,
     measurements: state.measurements,
     isLoaded: true,
+    measurementsLoaded: true,
     error: null,
     workoutsFromCache: false,
     createWorkoutSession: async () => ({ session: null }),

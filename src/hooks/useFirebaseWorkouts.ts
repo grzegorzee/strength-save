@@ -1,4 +1,5 @@
 import { runTransaction } from '@/lib/firestore-transaction';
+import { MEASUREMENT_SAVE_TIMEOUT, isMeasurementWriteTimeout, withMeasurementWriteTimeout } from '@/lib/measurement-write';
 import { workoutSyncErrorText } from '@/lib/workout-sync-conflict';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
@@ -61,6 +62,9 @@ export type { SetData, ExerciseProgress, WorkoutSession, BodyMeasurement };
 
 const WORKOUTS_COLLECTION = 'workouts';
 const MEASUREMENTS_COLLECTION = 'measurements';
+
+// Ponowienie zapisu po limicie czasu pisze pod id z pierwszej próby (tylko nasz format).
+const MEASUREMENT_ID_PATTERN = /^measurement-\d+$/;
 
 // WP-M: wspólny sanitizer zapisu pomiaru (add + update) — usuwa undefined
 // (Firebase ich nie przyjmuje) i pilnuje identyfikatorów. recordedAt przychodzi
@@ -261,11 +265,14 @@ export const useFirebaseWorkoutActions = (
     return dayWorkouts[0];
   }, [getWorkoutsByDay]);
 
-  const addMeasurement = useCallback(async (measurement: Omit<BodyMeasurement, 'id' | 'userId'>): Promise<{ measurement: BodyMeasurement | null; error?: string }> => {
+  const addMeasurement = useCallback(async (
+    measurement: Omit<BodyMeasurement, 'id' | 'userId'>,
+    options?: { id?: string },
+  ): Promise<{ measurement: BodyMeasurement | null; error?: string; pending?: BodyMeasurement }> => {
     if (!Number.isSafeInteger(healthEpoch) || (healthEpoch ?? 0) <= 0) {
       return { measurement: null, error: 'HEALTH_CONSENT_REQUIRED' };
     }
-    const id = `measurement-${Date.now()}`;
+    const id = options?.id && MEASUREMENT_ID_PATTERN.test(options.id) ? options.id : `measurement-${Date.now()}`;
     if (!validateMeasurement(measurement).valid) return { measurement: null, error: 'INVALID_MEASUREMENT' };
 
     // FIX-B T7: recordedAt = godzina wykonania pomiaru (rules dopuszczają number).
@@ -276,9 +283,12 @@ export const useFirebaseWorkoutActions = (
     });
 
     try {
-      await setDoc(doc(db, MEASUREMENTS_COLLECTION, id), sanitized);
+      await withMeasurementWriteTimeout(setDoc(doc(db, MEASUREMENTS_COLLECTION, id), sanitized));
       return { measurement: { ...sanitized } as unknown as BodyMeasurement };
     } catch (err) {
+      if (isMeasurementWriteTimeout(err)) {
+        return { measurement: null, error: MEASUREMENT_SAVE_TIMEOUT, pending: { ...sanitized } as unknown as BodyMeasurement };
+      }
       console.error('Error adding measurement:', err);
       const errorMessage = err instanceof Error ? err.message : t('common.unknownError');
       return { measurement: null, error: errorMessage };
@@ -303,8 +313,9 @@ export const useFirebaseWorkoutActions = (
 
     const sanitized = sanitizeMeasurementWrite(userId, id, { ...measurement, healthEpoch });
     try {
-      await setDoc(doc(db, MEASUREMENTS_COLLECTION, id), sanitized);
+      await withMeasurementWriteTimeout(setDoc(doc(db, MEASUREMENTS_COLLECTION, id), sanitized));
     } catch (err) {
+      if (isMeasurementWriteTimeout(err)) return { measurement: null, error: MEASUREMENT_SAVE_TIMEOUT };
       console.error('Error updating measurement:', err);
       const errorMessage = err instanceof Error ? err.message : t('common.unknownError');
       return { measurement: null, error: errorMessage };
@@ -319,8 +330,9 @@ export const useFirebaseWorkoutActions = (
   const deleteMeasurement = useCallback(async (id: string): Promise<{ ok: boolean; error?: string }> => {
     const existing = measurements.find((m) => m.id === id);
     try {
-      await deleteDoc(doc(db, MEASUREMENTS_COLLECTION, id));
+      await withMeasurementWriteTimeout(deleteDoc(doc(db, MEASUREMENTS_COLLECTION, id)));
     } catch (err) {
+      if (isMeasurementWriteTimeout(err)) return { ok: false, error: MEASUREMENT_SAVE_TIMEOUT };
       console.error('Error deleting measurement:', err);
       const errorMessage = err instanceof Error ? err.message : t('common.unknownError');
       return { ok: false, error: errorMessage };
