@@ -416,6 +416,38 @@
           "kind": "promote"
         }
       ]
+    },
+    {
+      "bundleId": "1.1.2-ota.2",
+      "nativeVersion": "1.1.2",
+      "otaNumber": 2,
+      "sha256": "a14e7f6d0f8f56c36f00f5887b4aa40a500f40545ebebfb8fb3d9629fb41350e",
+      "size": 6526347,
+      "signature": "J1BSsLoBsnTZBwjZY23LOJGM5EDFpoYDwNVmpzT4/d61O3AJBeUB4lIrmFkTmPB5r/Wfyq9Q+YV82ewNCUgg4Rp5CKHZOWtcnPWSErlA9ko+RN0HPEHbCFjM6timBFwDIXoeltxozzqI1OLjqNAXGgLUli6wwYfUwtOL6mMwS/QcHycNTd/UBvfS9N0o2xYiSEC5pINziATy907XH0im5QQH0PMT//xLgnLVIvBXvqXqMwuWcrraEUQwqFKP/i4E7oST9O/Zgi7Kxp6TAq/npHkQSrhhCYg85At4r01oI1o1AW6HAYGHS0pu5X6H3v4PdSmoKLL1BbWuxfvUfNOTww==",
+      "sourceCommit": "f0fe2a5f7bbd02676b7f4ad2f14d51559803c4a3",
+      "builtAt": "2026-12-15T06:56:47.574Z",
+      "nativeFingerprints": {
+        "ios": "6b2316ee1ed5703901a7c6ec04be30dbf94b70f3e2e7482a968a5a3063f45aa4",
+        "android": "791090f6b3a102dbb2e3fe31d1364c2d54464661d3af25fbdd5e9af738493aee"
+      },
+      "published": [
+        {
+          "channel": "internal",
+          "platform": "ios",
+          "sequence": 2,
+          "rolloutPercent": 100,
+          "at": "2026-12-15T06:56:33.927Z",
+          "kind": "publish"
+        },
+        {
+          "channel": "internal",
+          "platform": "android",
+          "sequence": 2,
+          "rolloutPercent": 100,
+          "at": "2026-12-15T06:56:34.338Z",
+          "kind": "publish"
+        }
+      ]
     }
   ],
   "events": [
