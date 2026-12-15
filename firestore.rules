@@ -267,7 +267,7 @@ service cloud.firestore {
     function validMeasurementShape() {
       return request.resource.data.keys().hasOnly([
         'id', 'userId', 'date', 'weight', 'armLeft', 'armRight', 'chest', 'waist',
-        'hips', 'thighLeft', 'thighRight', 'calfLeft', 'calfRight', 'recordedAt',
+        'abdomen', 'hips', 'thighLeft', 'thighRight', 'calfLeft', 'calfRight', 'recordedAt',
         'photoUrl', 'photoPath', 'healthEpoch'
       ])
       && (request.resource.data.date is string && request.resource.data.date.size() <= 10)
@@ -281,6 +281,7 @@ service cloud.firestore {
       && (!('armRight' in request.resource.data) || request.resource.data.armRight is number)
       && (!('chest' in request.resource.data) || request.resource.data.chest is number)
       && (!('waist' in request.resource.data) || request.resource.data.waist is number)
+      && (!('abdomen' in request.resource.data) || request.resource.data.abdomen is number)
       && (!('hips' in request.resource.data) || request.resource.data.hips is number)
       && (!('thighLeft' in request.resource.data) || request.resource.data.thighLeft is number)
       && (!('thighRight' in request.resource.data) || request.resource.data.thighRight is number)

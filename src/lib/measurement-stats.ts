@@ -4,7 +4,7 @@ import type { TranslationKey } from '@/i18n';
 // Serie i delty pomiarów ciała (Z77) — obwody przestają być zbierane na darmo.
 
 export const MEASUREMENT_FIELDS = [
-  'weight', 'chest', 'waist', 'hips',
+  'weight', 'chest', 'waist', 'abdomen', 'hips',
   'armLeft', 'armRight', 'thighLeft', 'thighRight', 'calfLeft', 'calfRight',
 ] as const;
 
@@ -17,6 +17,7 @@ export const MEASUREMENT_FIELD_GOALS: Record<MeasurementField, 'up' | 'down' | '
   weight: 'neutral',
   chest: 'up',
   waist: 'down',
+  abdomen: 'down',
   hips: 'down',
   armLeft: 'up',
   armRight: 'up',
@@ -44,6 +45,7 @@ export const MEASUREMENT_FIELD_LABEL_KEYS: Record<MeasurementField, TranslationK
   weight: 'measurements.short.weight',
   chest: 'measurements.short.chest',
   waist: 'measurements.short.waist',
+  abdomen: 'measurements.short.abdomen',
   hips: 'measurements.short.hips',
   armLeft: 'measurements.short.armLeft',
   armRight: 'measurements.short.armRight',

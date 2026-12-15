@@ -86,7 +86,7 @@ export const workoutLimitForTier = (tier: WorkoutTier): number =>
 export const selectLatestMeasurement = (measurements: BodyMeasurement[]): BodyMeasurement | undefined => {
   const hasValue = (m: BodyMeasurement) =>
     m.weight != null || m.armLeft != null || m.armRight != null || m.chest != null ||
-    m.waist != null || m.hips != null || m.thighLeft != null || m.thighRight != null ||
+    m.waist != null || m.abdomen != null || m.hips != null || m.thighLeft != null || m.thighRight != null ||
     m.calfLeft != null || m.calfRight != null;
   return measurements.find(hasValue) ?? measurements[0];
 };

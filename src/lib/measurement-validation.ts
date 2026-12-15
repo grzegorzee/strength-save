@@ -3,7 +3,7 @@ import { parseLocalDate } from '@/lib/utils';
 export const MEASUREMENT_LIMITS = {
   weight: [20, 500],
   armLeft: [10, 100], armRight: [10, 100],
-  chest: [30, 250], waist: [30, 250], hips: [30, 250],
+  chest: [30, 250], waist: [30, 250], abdomen: [30, 250], hips: [30, 250],
   thighLeft: [15, 150], thighRight: [15, 150], calfLeft: [10, 100], calfRight: [10, 100],
 } as const;
 

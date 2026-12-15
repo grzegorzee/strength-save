@@ -100,6 +100,8 @@ export interface BodyMeasurement {
   armRight?: number;
   chest?: number;
   waist?: number;
+  /** Obwód brzucha na wysokości pępka (2026-12-15); talia = najwęższe miejsce. */
+  abdomen?: number;
   hips?: number;
   thighLeft?: number;
   thighRight?: number;
