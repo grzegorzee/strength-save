@@ -5,7 +5,7 @@
 ---
 
 **Data utworzenia:** 2026-01-28
-**Ostatnia aktualizacja:** 2026-10-05 (czerwone CI: naprawa e2e, pre-push, alarm CI; Garmin zatwierdzony, czeka na DSA; sekcja Apple Watch na stronie; płatności: dowody konfiguracji, łańcuch webhooka na emulatorze, test sandbox; zabezpieczenia kosztów GCP; przewodnik v2: trening próbny bez zapisów, przegląd zakładek; aktualizacje OTA self-host, wersjonowanie SemVer od 1.0.1)
+**Ostatnia aktualizacja:** 2026-12-15 (zawieszony zapis pomiarów na iOS po powrocie z tła: limit czasu, uczciwe wczytywanie, sonda Firestore; pomiar brzucha; `.at()` na starym Androidzie; OTA 1.1.2-ota.2)
 
 ---
 
@@ -23,6 +23,7 @@ Zgłoszenie właściciela: „mam dobry internet, a nie mogę zapisać zdjęcia 
 - **Android `.at()` (`543e3dfa`):** stare WebView (Chrome < 92) rzucały `docs.at is not a function`; zamiana na indeks i test strażnik `legacy-webview-compat`.
 - **Dane właściciela (prośba „dopisz brzuch 89 cm”):** jednorazowy zapis Admin SDK `measurements/measurement-1797314731230` (2026-12-15, brzuch 89, dzisiejsze zdjęcie, `healthEpoch` 1). Dwa nieznane pomiary właściciel dopisze edycją tego wpisu. Jeśli zakolejkowany zapis z telefonu dojdzie później, powstanie drugi wpis z tą samą `photoPath`: scalić ręcznie, nie usuwać pliku zdjęcia.
 - **Bramki:** typecheck; lint 0 błędów (15 starych ostrzeżeń); Vitest aplikacji 565 plików / 5233 testy (16 pominiętych), w tym nowe 25 + strażnik; Functions 983; build; `check:bundle-budget` (początkowy JS 1 389 234 B); mock e2e 462/462. Zrzuty: symulator iOS (iPhone 17 Pro, iOS 26.5, Safari) i emulator Android (API 35, WebView 124) w trybie mock E2E: pole Brzuch PL/EN, podpowiedź, historia (−1,5 cm na zielono), wykres z „BRZUCH”, pusty stan. Niesprawdzone: fizyczny iPhone (scenariusz tło → powrót z zawieszonym klientem nie da się odtworzyć w symulatorze).
+- **Wydanie:** reguły Firestore przed klientem; push `f0fe2a5f` (pre-push e2e na emulatorach 35/35); Functions bez zmian (niewdrażane). Web: `index-D0HhqAqk.js` na żywo. OTA `1.1.2-ota.2` na `internal`, potem promocja na `production` (iOS i Android, odczyt kontrolny sequence 2; stała zgoda „wdrażaj od razu na proda”, zmiana nie dotyka zapisu treningów). Logi backendu z godziny po wdrożeniu: zero błędów. W prod jeden wpis pomiaru z 2026-12-15 (bez duplikatu).
 
 ### 2026-12-14: szablon „FBW Sylwetka V” (`tpl-v-taper-3`) w katalogu planów
 
