@@ -9,7 +9,9 @@ const EXCLUSIVE_OVERLAY_EVENT = 'strength-save:exclusive-overlay-open';
 const openOverlayStack = new Map<string, () => void>();
 
 export const closeTopExclusiveOverlay = (): boolean => {
-  const top = Array.from(openOverlayStack.values()).at(-1);
+  // Bez .at(): stare Android WebView (Chrome < 92) go nie mają (client_errors 2026-12).
+  const stack = Array.from(openOverlayStack.values());
+  const top = stack[stack.length - 1];
   if (!top) return false;
   top();
   return true;

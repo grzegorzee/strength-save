@@ -375,7 +375,8 @@ const ensureWorkoutListener = (userId: string, entry: StoreEntry): void => {
     // Również gdy serwer potwierdził identyczne dane z pamięci telefonu.
     { includeMetadataChanges: true },
     (snapshot) => {
-      const last = snapshot.docs.at(-1);
+      // Bez .at(): stare Android WebView (Chrome < 92) rzucały "docs.at is not a function".
+      const last = snapshot.docs[snapshot.docs.length - 1];
       const lastDate = last?.data().date;
       const fullPage = snapshot.docs.length === workoutLimitForTier(tier);
       entry.baseWorkouts = snapshot.docs
@@ -633,9 +634,9 @@ export const fetchWorkoutHistoryPage = async (
   // (nextCursor=null zjadał też fetchWorkoutRange i Load More w Historii).
   let nextCursor: WorkoutHistoryCursor | null = null;
   if (snapshot.docs.length === pageSize) {
-    const rawLast = snapshot.docs.at(-1);
+    const rawLast = snapshot.docs[snapshot.docs.length - 1];
     const rawLastDate = rawLast ? (rawLast.data() as { date?: unknown }).date : undefined;
-    const last = workouts.at(-1);
+    const last = workouts[workouts.length - 1];
     if (rawLast && typeof rawLastDate === 'string') {
       nextCursor = { date: rawLastDate, id: rawLast.id };
     } else if (last) {
